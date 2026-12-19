@@ -242,3 +242,28 @@ test('26,460 rectangular crops preserve ratio, focal point and image bounds', ()
           assert.ok(left <= x / 20 && top <= y / 20 && left + width >= x / 20 && top + height >= y / 20)
         }
 })
+
+import { planRemoval, withoutImports } from '../src/studio/localPhotos'
+import type { Settings } from '../src/studio/store'
+
+test('local photo cleanup preserves bundled photos, ZIP sample copies, music and gifts', async () => {
+  const photo = (id: string, src: string) => ({ id, src, title: id, text: id, date: '', place: '', x: .5, y: .5, style: 0 })
+  const data: Settings = {
+    name: 'A', blessing: 'B', music: 'media/theme.mp3', opened: [1, 3],
+    photos: [photo('lake', 'photos/lake.jpg'), photo('snow', 'media/snow.jpg'), photo('personal', 'media/mine.jpg')],
+    gifts: [{ title: 'gift', type: 'audio', src: 'media/gift.mp3', text: '' }],
+  }
+  const blobs = new Map(['media/snow.jpg', 'media/mine.jpg', data.music, data.gifts[0].src].map(key =>
+    [key, { key, name: key, blob: new Blob([key]) }]))
+  const saved = { data, blobs }
+  const plan = await planRemoval(saved, async () => [{ id: 'snow', src: 'snow.jpg' }], async b => await b.text() === 'media/snow.jpg')
+  assert.equal(plan.count, 1)
+  data.blessing = 'newer'
+  const after = withoutImports(saved, plan)
+  assert.deepEqual(after.data, { ...data, photos: data.photos.slice(0, 2) })
+  assert.deepEqual([...after.blobs.keys()], ['media/snow.jpg', data.music, data.gifts[0].src])
+  assert.equal(saved.blobs.size, 4)
+  data.photos.push(photo('new', 'media/new.jpg'))
+  assert.throws(() => withoutImports(saved, plan))
+  assert.equal((await planRemoval()).count, 0)
+})

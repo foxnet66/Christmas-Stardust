@@ -132,7 +132,7 @@ function connect() {
     db.onblocked = () => reject(Error('数据库暂时被占用'))
   }))
 }
-async function transact(write: boolean, op: (store: IDBObjectStore) => void) {
+export async function transact(write: boolean, op: (store: IDBObjectStore) => void) {
   const db = await connect()
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction('studio', write ? 'readwrite' : 'readonly')

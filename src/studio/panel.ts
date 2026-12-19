@@ -663,6 +663,10 @@ export function show(data: Settings, actions: StudioActions) {
         '',
         '本地素材保存在当前浏览器的 IndexedDB 中，不会随网页链接发送。清理站点数据或结束隐私浏览可能导致资料丢失，请及时备份。',
       ),
+      button('管理本机导入的照片', () => {
+        if (edited) return message('请先保存或取消当前修改，再管理本机照片')
+        location.assign('?manage=photos')
+      }, 'sd-link'),
       button(
         '恢复网站初始内容',
         () =>

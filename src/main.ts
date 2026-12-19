@@ -239,8 +239,10 @@ async function start() {
   resize()
   if (!document.hidden) resume()
 }
-start().catch(() => {
+const managePhotos = new URLSearchParams(location.search).get('manage') === 'photos'
+const boot = managePhotos ? import('./studio/cleanup').then(m => m.showCleanup()) : start()
+boot.catch(() => {
   const note = document.getElementById('notice')!
-  note.textContent = '画面初始化失败，请刷新页面或在支持 WebGL2 的浏览器中打开。'
+  note.textContent = managePhotos ? '相册管理未能载入，请刷新重试。' : '画面初始化失败，请刷新页面或在支持 WebGL2 的浏览器中打开。'
   note.classList.add('live')
 })
