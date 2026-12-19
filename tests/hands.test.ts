@@ -252,7 +252,7 @@ test('two-hand tree scaling takes priority over burst until hands release', () =
   assert.deepEqual(v.actions, ['tree:both'])
 })
 
-test('rotation owns the open palm across stops, reversals and short tracking loss', () => {
+test('a short tracking loss during retraction preserves direction and suppresses scatter', () => {
   for (const step of [0.034, 0.009, -0.015]) {
     const p = playback()
     const give = (i: number, frames = 1) => p.give([move(open[0], step * i)], frames, open[0].aspect)
@@ -263,7 +263,11 @@ test('rotation owns the open palm across stops, reversals and short tracking los
     for (let i = 9; i >= 0; --i) give(i)
     give(0, 25)
     assert.deepEqual(p.events, [])
-    assert.ok(p.rot.some(x => x > 0) && p.rot.some(x => x < 0))
+    assert.ok(p.rot.length && p.rot.every(x => x * step < 0))
+    p.give([], 16, 1)
+    p.rot.length = 0
+    for (let i = 10; i >= 0; --i) give(i)
+    assert.ok(p.rot.length && p.rot.every(x => x * step > 0))
     p.give(fist, 10, fist[0].aspect)
     give(0, 32)
     assert.equal(p.events.filter(e => e === 'open').length, 1)
@@ -416,4 +420,51 @@ test('mobile: pair release and pinch release never scatter, fresh palm still wor
   for (let i=0; i<17; ++i) p.give()
   for (let i=0; i<17; ++i) p.give(portrait(open[0]))
   assert.deepEqual(p.events,['open'])
+})
+
+test('a palm returning after a wave never unwinds the tree, even after a long pause', () => {
+  for (const mobile of [false, true]) for (const dt of [42, 66, 92, 125, 166]) {
+    for (const sign of [-1, 1]) for (const pause of [0, 400, 3500]) {
+      const angles: number[] = [], actions: string[] = []
+      let time = 0, lastActive = 0
+      const r = new Recognizer({
+        holdRotation: () => { lastActive = time },
+        rotate: delta => angles.push(delta * sign),
+        trigger: pose => actions.push(pose),
+        zoom() {}, stroke() {},
+      }, mobile)
+      const frame = (x: number, y = 0) =>
+        r.update([move(open[0], -sign * x, y)], time += dt, open[0].aspect)
+      const sum = () => angles.reduce((a, d) => a + d, 0)
+      for (let i = 0; i <= 10; i++) frame(i * .025)
+      for (let ms = 0; ms < pause; ms += dt) frame(.25)
+      assert.equal(lastActive, time, 'a held palm must keep idle rotation paused')
+      const peak = sum()
+      for (let i = 9; i >= -2; i--) frame(i * .025, (10-i) * .008)
+      for (let i = 0; i < 12; i++) frame(-.05 + (i % 2) * .003)
+      assert.ok(peak > .8 && angles.every(a => a > 0), JSON.stringify({ mobile, dt, sign, pause, angles }))
+      if (pause >= 400) assert.ok(sum() - peak < .02)
+      const after = sum()
+      for (let i = 0; i <= 10; i++) frame(i * .025)
+      assert.ok(sum() - after > .8, 'a second outward wave should add rotation')
+      assert.deepEqual(actions, [])
+    }
+  }
+})
+
+test('retracting with folded fingers cannot rotate, reopening allows a deliberate opposite wave', () => {
+  const p = playback()
+  const wave = (sign: number) => {
+    for (let i = 0; i <= 10; i++) p.give([move(open[0], sign * i * .02)], 1, open[0].aspect)
+  }
+  wave(1)
+  p.give([move(open[0], .2)], 9, open[0].aspect)
+  assert.ok(p.rot.length && p.rot.every(d => d < 0))
+  p.rot.length = 0
+  for (let i = 0; i < 10; i++) p.give([move(idle[0], .2 - i * .04)], 1, idle[0].aspect)
+  assert.deepEqual(p.rot, [])
+  p.give([open[0]], 4, open[0].aspect)
+  wave(-1)
+  assert.ok(p.rot.length && p.rot.every(d => d > 0))
+  assert.deepEqual(p.events, [])
 })

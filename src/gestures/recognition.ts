@@ -13,6 +13,7 @@ export interface Feedback {
   trigger: (pose: 'both' | 'fist' | 'open') => void
   stroke: (x: number, y: number) => void
   rotate: (radians: number) => void
+  holdRotation?: () => void
   zoom: (factor: number) => void
   hint?: () => void
   tracking?: (label: string) => void
@@ -99,6 +100,10 @@ export class Recognizer {
   private palmClaimed = false
   private relaxedAt = -1
   private travelSign = 0
+  private turnDirection = 0
+  private turnX = 0
+  private turnAnchor = 0
+  private returning = false
   constructor(private feedback: Feedback, private mobile = false) {}
   private signal(label: string) {
     if (this.mobile) this.feedback.tracking?.(label)
@@ -117,6 +122,7 @@ export class Recognizer {
     this.recent = this.mark = this.stillAt = this.allowed = 0
     this.pairUntil = this.swipeUntil = 0
     this.palmClaimed = false
+    this.turnDirection = 0
     this.relaxedAt = -1
     this.waitFor = null
   }
@@ -126,6 +132,25 @@ export class Recognizer {
     this.waitFor = pose
     this.released = -1
     this.feedback.hint?.()
+  }
+  // Use a one-way stroke while the same open palm is tracked. The peak
+  // becomes a trough on the return leg. Require fresh outward travel to
+  // start the next stroke so jitter at either end cannot accumulate yaw.
+  private turn() {
+    const distance = this.turnX - this.turnAnchor
+    if (!this.turnDirection) {
+      if (Math.abs(distance) < (this.mobile ? 0.012 : 0.015)) return
+      this.turnDirection = Math.sign(distance)
+      this.returning = false
+    }
+    this.feedback.holdRotation?.()
+    const advance = distance * this.turnDirection
+    if (advance < -0.022) this.returning = true
+    if (this.returning && advance < 0) this.turnAnchor = this.turnX
+    if (advance < (this.returning ? 0.025 : 0.002)) return
+    this.returning = false
+    this.turnAnchor = this.turnX
+    this.feedback.rotate(clamp(distance * (this.mobile ? 7.8 : 5.1), -0.54, 0.54))
   }
   private photoSwipe(x: number, y: number, ms: number) {
     if (ms < this.swipeUntil) return
@@ -171,6 +196,7 @@ export class Recognizer {
     const context = this.feedback.context?.() ?? 'tree'
     if (this.context !== context) {
       if (context === 'photo' || context === 'gift') this.palmClaimed = false
+      this.turnDirection = 0
       this.context = context
       this.forgetTracking()
       this.stillAt = ms
@@ -184,7 +210,10 @@ export class Recognizer {
         h.points.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z ?? 0)),
     )
     // A brief tracking loss while waving must not arm scatter again.
-    if (ms - this.recent > 850) this.palmClaimed = false
+    if (ms - this.recent > 850) {
+      this.palmClaimed = false
+      this.turnDirection = 0
+    }
     if (ms - this.recent > 280) {
       this.relaxedAt = -1
       this.forgetTracking()
@@ -221,7 +250,7 @@ export class Recognizer {
         : current.pose
     const x = 1 - (p[0].x + p[9].x) * 0.5,
       y = (p[0].y + p[9].y) * 0.5
-    this.velocity = this.travelSign = 0.53 * this.velocity + 0.47 * (fresh ? 0 : (x - this.lastX) / dt)
+    this.velocity = 0.53 * this.velocity + 0.47 * (fresh ? 0 : (x - this.lastX) / dt)
     const moving = Math.abs(this.velocity) > 0.31
     if (moving) this.stillAt = ms
     this.lastX = x
@@ -246,6 +275,7 @@ export class Recognizer {
       }
       return
     }
+    if (pair) this.turnDirection = 0
     if (heart) {
       this.signal('比心')
       if (this.heartSince < 0) this.heartSince = ms
@@ -285,6 +315,8 @@ export class Recognizer {
         const palmX = (raw[0].x + raw[9].x) * 0.5
         if (this.intent !== 'open') {
           this.palmStartX = palmX
+          this.turnX = this.turnAnchor = 1 - palmX
+          this.returning = true
           this.travelSign = 0
         }
         const travel = palmX - this.palmStartX
@@ -296,11 +328,16 @@ export class Recognizer {
             this.palmClaimed = true
           this.travelSign = Math.abs(travel) > 0.01 ? sign : 0
         } else if (Math.abs(travel) > 0.019) this.palmClaimed = true
+        this.turnX += (1 - palmX - this.turnX) * alpha
+        if (context === 'tree' && this.palmClaimed) this.turn()
       } else if (pose === 'pinch') {
         this.relaxedAt = -1
       } else {
         if (this.relaxedAt < 0) this.relaxedAt = ms
-        if (ms - this.relaxedAt >= 200) this.palmClaimed = false
+        if (ms - this.relaxedAt >= 200) {
+          this.palmClaimed = false
+          this.turnDirection = 0
+        }
       }
     }
     if (this.intent !== pose) {
@@ -314,7 +351,8 @@ export class Recognizer {
     const held = ms - this.mark
     if (!pair) {
       const label = pose === 'open'
-        ? this.palmClaimed ? '收指后可重新张掌' : context === 'tree' ? '张掌 · 散开' : '张掌 · 收起'
+        ? this.turnDirection ? (this.returning ? '收指换向' : '旋转 · 收指换向')
+          : this.palmClaimed ? '收指后可重新张掌' : context === 'tree' ? '张掌 · 散开' : '张掌 · 收起'
         : pose === 'fist' && context === 'tree' ? '握拳 · 聚拢'
         : pose === 'point' && context === 'tree' && held > 35 ? '食指指向'
         : pose === 'pinch' ? '捏合' : '已识别单手'
@@ -364,12 +402,6 @@ export class Recognizer {
     } else if (pose === 'point' && held > 35) {
       const gain = this.mobile ? 1.42 : 1.24
       this.feedback.stroke(clamp((1 - 2 * p[8].x) * gain, -1, 1), clamp((1 - 2 * p[8].y) * gain, -1, 1))
-    } else if (
-      (pose === 'open' ? this.palmClaimed && Math.abs(this.velocity) > 0.026 : moving) &&
-      pose !== 'both' && pose !== 'pinch' && ok.length === 1
-    ) {
-      this.signal('旋转')
-      this.feedback.rotate(clamp(this.velocity * dt * (this.mobile ? 7.8 : 5.1), -0.54, 0.54))
     } else if (
       (pose === 'both' || pose === 'open' || pose === 'fist') &&
       (pose !== 'open' || !this.palmClaimed) &&

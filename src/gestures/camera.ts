@@ -160,7 +160,7 @@ export class HandInput {
       this.state = 'on'
       this.followFrames(id)
       if (this.mobile) this.feedback.tracking?.('请将手移入画面')
-      this.status('on', '挥手旋转 · 双手缩放 · 收指后张掌停稳散开')
+      this.status('on', '挥手旋转，收指换向 · 双手缩放 · 收指后张掌停稳散开')
     } catch (err) {
       if (id === this.session)
         this.stop(

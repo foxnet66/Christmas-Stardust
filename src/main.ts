@@ -67,11 +67,14 @@ async function start() {
         else if (state.intro || (pose === 'fist') !== state.target) set(pose === 'fist')
         for (const e of extensions) e.gesture?.(pose, 1)
       },
+      holdRotation: () => {
+        if (!ex.busy && !player.held) player.idle = 0
+      },
       rotate: (delta) => {
-        if (ex.busy) return
+        if (ex.busy || player.held) return
         player.idle = 0
         player.yaw += delta
-        player.speed = delta * 0.66
+        player.speed = 0 // World already damps the angle toward the committed yaw.
       },
       stroke: (x, y) => {
         player.idle = 0
