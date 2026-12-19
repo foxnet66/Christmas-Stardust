@@ -4,7 +4,7 @@ import { Recognizer, type Feedback, type Hand } from './recognition'
 type Status = 'off' | 'loading' | 'on'
 export class HandInput {
   state: Status = 'off'
-  private video = document.createElement('video')
+  private video: HTMLVideoElement
   private stream?: MediaStream
   private task?: HandLandmarker
   private worker?: Worker
@@ -26,7 +26,9 @@ export class HandInput {
     private feedback: Feedback,
     private status: (s: Status, text?: string) => void,
     private mobile = false,
+    private previewVideo?: HTMLVideoElement,
   ) {
+    this.video = previewVideo ?? document.createElement('video')
     this.tracker = new Recognizer(feedback, mobile)
     this.video.playsInline = this.video.muted = true
   }
@@ -131,13 +133,14 @@ export class HandInput {
         return
       }
       this.stream = media
-      if (this.mobile) {
+      if (this.mobile && !this.previewVideo) {
         this.video.setAttribute('aria-hidden', 'true')
         this.video.setAttribute('playsinline', '')
         this.video.style.cssText = 'position:fixed;inset:0 auto auto 0;width:1px;height:1px;opacity:.001;pointer-events:none'
         document.body.append(this.video)
       }
       this.video.srcObject = media
+      if (this.previewVideo) this.status('loading')
       media.getVideoTracks()[0]?.addEventListener(
         'ended',
         () => {
@@ -159,8 +162,8 @@ export class HandInput {
       if (id !== this.session) return
       this.state = 'on'
       this.followFrames(id)
-      if (this.mobile) this.feedback.tracking?.('请将手移入画面')
-      this.status('on', '挥手旋转，收指换向 · 双手缩放 · 收指后张掌停稳散开')
+      this.feedback.tracking?.('请将手移入画面')
+      this.status('on', '掌心越过金色区域换向 · 双手拉开或靠近缩放')
     } catch (err) {
       if (id === this.session)
         this.stop(
@@ -261,7 +264,7 @@ export class HandInput {
     this.frameHandle = undefined
     this.deliveredAt = this.readAt = -Infinity
     this.inferenceCost = 0
-    if (this.mobile) this.feedback.tracking?.('')
+    this.feedback.tracking?.('')
     this.stopWorkerSetup?.()
     this.stopWorkerSetup = undefined
     this.worker?.terminate()

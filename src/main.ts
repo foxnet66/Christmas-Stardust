@@ -56,6 +56,7 @@ async function start() {
   const hands = new HandInput(
     {
       tracking: (label) => { tracking = label },
+      landmarks: (found, _aspect, origin) => ui.preview.draw(found, origin),
       context: () => ex.context,
       confirm: () => ex.confirm(),
       swipe: (dir) => ex.turn(dir),
@@ -82,10 +83,8 @@ async function start() {
         const px = (1 + x) * canvas.clientWidth / 2
         const py = (1 - y) * canvas.clientHeight / 2
         ex.point(px, py, true)
-        if (mobile) {
-          ui.aim(px, py)
-          if (ex.display.hover) tracking = '捏合选中'
-        }
+        ui.aim(px, py)
+        if (ex.display.hover) tracking = '捏合选中'
         player.trails.move(x, y)
       },
       zoom: (factor) => {
@@ -103,6 +102,7 @@ async function start() {
       if (mobile && !disposed) resize()
     },
     mobile,
+    ui.preview.video,
   )
   let release: (() => void) | undefined
   const ex = new Experience(canvas, player, ui, sound, () => {
@@ -140,7 +140,10 @@ async function start() {
     if (quality.sample(interval)) resize()
     const dt = Math.min(Math.max(interval, 0), 0.45)
     hands.sample(time)
-    if (mobile) ui.tracking(ex.context === 'blocked' ? '' : tracking)
+    if (hands.state === 'on') {
+      ui.preview.guide.context(ex.context)
+      ui.tracking(ex.context === 'blocked' ? '手势暂停' : tracking || '请将手移入画面')
+    }
     ex.before(dt)
     player.frame(dt)
     ex.after(dt)

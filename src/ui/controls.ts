@@ -1,4 +1,5 @@
 import './style.css'
+import { HandPreview } from './hand-preview'
 type Action = 'toggle' | 'hands' | 'music' | 'replay' | 'screen' | 'settings'
 const paths = {
   settings:
@@ -23,18 +24,17 @@ type FullDocument = Document & { webkitFullscreenElement?: Element; webkitExitFu
 export class Controls {
   group = document.getElementById('controls')!
   private notice = document.getElementById('notice')!
-  private label = document.createElement('div')
+  readonly preview = new HandPreview()
   private target = document.createElement('div')
   private buttons = {} as Record<Action, HTMLButtonElement>
   private waiting = 0
   private hide = 0
   private close = new AbortController()
   constructor(private action: (k: Action | 'gather' | 'scatter') => void) {
-    this.label.id = 'hand-state'
     this.target.id = 'hand-target'
     this.target.setAttribute('aria-hidden', 'true')
-    this.label.hidden = this.target.hidden = true
-    document.body.append(this.label, this.target)
+    this.target.hidden = true
+    document.body.append(this.target)
     const signal = this.close.signal
     for (const a of ['toggle', 'hands', 'music', 'replay', 'settings', 'screen'] as const) {
       const button = (this.buttons[a] = document.createElement('button'))
@@ -50,6 +50,7 @@ export class Controls {
       )
       this.group.appendChild(button)
     }
+    this.buttons.hands.id = 'hand-switch'
     this.morph(true)
     this.music(false)
     this.hands('off')
@@ -114,14 +115,15 @@ export class Controls {
     this.target.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'
   }
   tracking(label: string) {
-    if (label === this.label.textContent) return
-    this.label.textContent = label
-    this.label.hidden = !label
-    this.target.hidden = label !== '食指指向' && label !== '捏合选中'
+    this.preview.status(label)
+    const hide = label !== '食指指向' && label !== '捏合选中'
+    if (this.target.hidden !== hide) this.target.hidden = hide
     this.target.classList.toggle('on', label === '捏合选中')
   }
   hands = (state: 'on' | 'off' | 'loading', text?: string) => {
-    if (state !== 'on') this.tracking('')
+    const warming = state === 'loading' && !!this.preview.video.srcObject
+    this.preview.active(state === 'on' || warming)
+    if (state !== 'on') this.tracking(warming ? '正在识别' : '')
     this.icon('hands', 'hands', state === 'off' ? '开启手势控制 · H' : '关闭手势控制 · H', state === 'on')
     this.buttons.hands.setAttribute('aria-busy', String(state === 'loading'))
     if (text) this.toast(text)
@@ -146,7 +148,7 @@ export class Controls {
   }
   dispose() {
     this.close.abort()
-    this.label.remove()
+    this.preview.dispose()
     this.target.remove()
     clearTimeout(this.waiting)
     clearTimeout(this.hide)

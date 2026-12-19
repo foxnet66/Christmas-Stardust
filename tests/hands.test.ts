@@ -468,3 +468,123 @@ test('retracting with folded fingers cannot rotate, reopening allows a deliberat
   assert.ok(p.rot.length && p.rot.every(d => d > 0))
   assert.deepEqual(p.events, [])
 })
+
+test('horizontal waves cannot zoom or select on fingertip overlap, even when already pinched', () => {
+  for (const mobile of [false, true]) for (const dt of [42, 66, 92, 166]) {
+    for (const sign of [-1, 1]) for (const startPinched of [false, true]) {
+      const actions: string[] = [], turns: number[] = []
+      const r = new Recognizer({
+        trigger: name => actions.push(name), stroke() {},
+        rotate: d => turns.push(d), zoom: () => actions.push('zoom'),
+        confirm: () => { actions.push('select'); return false },
+      }, mobile)
+      for (let i = 0; i < 24; i++) {
+        const contact = startPinched || (i >= 5 && i <= 9) || (i >= 16 && i <= 19)
+        const offset = Math.min(i, 23-i)
+        r.update([move(contact ? pinch : open[0], -.022 * offset, sign * .009 * offset)], (i+1)*dt, open[0].aspect)
+      }
+      assert.deepEqual(actions, [], JSON.stringify({mobile, dt, sign, startPinched}))
+      if (!startPinched) assert.ok(turns.length && turns.every(d => d > 0))
+    }
+  }
+})
+
+test('a passing or resting second hand cannot turn a wave into a zoom', () => {
+  for (const dt of [42, 66, 125, 166]) for (const duration of [2, 5, 24]) {
+    const actions: string[] = [], turns: number[] = []
+    const r = new Recognizer({
+      trigger: p => actions.push(p), stroke() {}, rotate: d => turns.push(d),
+      zoom: () => actions.push('zoom'),
+    })
+    for (let i = 0; i < 24; i++) {
+      const a = move(open[0], -.022 * Math.min(i, 23-i))
+      const visible = duration === 24 || (i >= 6 && i < 6 + duration)
+      const b = move(open[1], i % 2 ? .001 : -.001)
+      r.update(visible ? (i % 2 ? [a,b] : [b,a]) : [a], (i+1)*dt, open[0].aspect)
+    }
+    assert.deepEqual(actions, [], JSON.stringify({dt,duration}))
+    if (duration < 24) assert.ok(turns.length && turns.every(d => d > 0))
+  }
+})
+
+test('a deliberate pinch or two-hand stretch can take over after waving', () => {
+  for (const pair of [false, true]) {
+    const v = viewer('tree',false)
+    for (let i=0; i<10; i++) v.give([move(open[0], -.02*i)], 1)
+    assert.ok(v.actions.includes('rotate'))
+    v.actions.length = 0
+    if (pair) {
+      for (let i=0; i<12; i++)
+        v.give([move(open[0], -.18+i*.008), move(open[1], -i*.008)], 1)
+    } else {
+      v.give([move(pinch, -.18)], 9)
+      assert.deepEqual(v.zooms, [])
+      for (let i=0; i<10; i++) v.give([move(pinch, -.18, -i*.012)], 1)
+    }
+    assert.ok(v.zooms.length >= 5 && v.zooms.every(x => x > 1))
+    assert.ok(!v.actions.includes('tree:both') && !v.actions.includes('tree:open'))
+  }
+})
+
+test('one continuous open palm turns both ways across the starting point without recoil', () => {
+  for (const mobile of [false, true]) for (const dt of [42, 66, 92, 166]) {
+    for (const sign of [-1, 1]) {
+      let time = 0, yaw = 0
+      const extras: string[] = []
+      const r = new Recognizer({
+        rotate: d => { yaw += sign*d }, zoom: () => extras.push('zoom'),
+        trigger: pose => extras.push(pose), stroke() {},
+      }, mobile)
+      const frame = (x: number) => r.update([move(open[0], -.25 - sign*x)], time += dt, open[0].aspect)
+      frame(0)
+      for (const side of [1, -1, 1]) {
+        const start = yaw
+        for (let i = 1; i <= 10; i++) frame(side*i*.02)
+        for (let i = 0; i < 9; i++) frame(side*.2)
+        assert.ok((yaw - start) * side > .55, JSON.stringify({dt, sign, side, start, yaw}))
+        const peak = yaw
+        for (let i = 9; i >= 0; i--) frame(side*i*.02)
+        assert.ok(Math.abs(yaw-peak) < .01)
+      }
+      assert.deepEqual(extras, [])
+    }
+  }
+})
+
+test('a short rest after pulling back sets a fresh origin even near the edge', () => {
+  const p = playback()
+  const frame = (x: number, count = 1) => p.give([move(open[0], -x)], count, open[0].aspect)
+  for (let i=0; i<=12; i++) frame(i*.03)
+  for (let i=11; i>=6; i--) frame(i*.03)
+  frame(.18, 8)
+  assert.ok(p.rot.every(d => d>0))
+  p.rot.length = 0
+  for (let i=5; i>=0; i--) frame(i*.03)
+  assert.ok(p.rot.length && p.rot.every(d => d<0))
+  assert.deepEqual(p.zoom, [])
+  assert.deepEqual(p.events, [])
+})
+
+test('desktop mirror reports the live hand, neutral marker, both turn labels and loss of tracking', () => {
+  const labels = new Set<string>()
+  let count = 0, origin: number | undefined
+  const tracker = new Recognizer({
+    tracking: label => labels.add(label),
+    landmarks: (hands, _aspect, x) => { count = hands.length; origin = x },
+    trigger() {}, stroke() {}, zoom() {}, rotate() {},
+  })
+  let ms = 0
+  for (const sign of [1, -1]) {
+    for (let i=0; i<=10; i++)
+      tracker.update([move(open[0], -.25 + sign*i*.02)], ms+=66, open[0].aspect)
+    assert.equal(count, 1)
+    assert.ok(origin !== undefined && Math.abs(origin - .5) < .08)
+    for (let i=9; i>=0; i--)
+      tracker.update([move(open[0], -.25 + sign*i*.02)], ms+=66, open[0].aspect)
+  }
+  assert.ok(labels.has('← 向左旋转') && labels.has('向右旋转 →'))
+  tracker.update([], ms+400)
+  assert.equal(count, 0)
+  assert.equal(origin, undefined)
+  assert.ok(labels.has('请将手移入画面'))
+})

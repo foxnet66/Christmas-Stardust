@@ -130,7 +130,8 @@ export class Experience {
       if (this.manualPointers.delete(e.pointerId)) pause()
     }
     window.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return
+      // Switching the guide or preview never takes control of the scene.
+      if (e.button !== 0 || (e.target instanceof Element && e.target.closest('#hand-preview, #hand-switch'))) return
       this.manualPointers.add(e.pointerId)
       pause()
     }, options)

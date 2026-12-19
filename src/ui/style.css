@@ -185,34 +185,85 @@ button:active svg {
   }
 }
 
-/* Live camera feedback stays out of the tree and the modal navigation. */
-#hand-state, #hand-target {
+/* Camera, overlay and guide share the uncropped sensor aspect ratio. */
+#hand-preview {
+  --camera-aspect: 1.333;
+  --camera-width: clamp(188px, 16vw, 228px);
   position: fixed;
   z-index: 12;
+  left: calc(var(--pad) + env(safe-area-inset-left));
+  top: calc(var(--pad) + env(safe-area-inset-top));
+  border-radius: 16px;
+  color: var(--gold);
+  border: 1px solid #edcc8a66;
+  background: linear-gradient(120deg, #111c31ee, #05091bf5);
+  box-shadow: 0 6px 32px #0205105c;
+  overflow: hidden;
+  max-width: 70vw;
+}
+#hand-mirror {
+  width: min(var(--camera-width), calc(29vh * var(--camera-aspect)));
+  aspect-ratio: var(--camera-aspect);
+  position: relative;
+  margin: auto;
+  overflow: hidden;
   pointer-events: none;
 }
-#hand-state {
-  left: calc(10px + env(safe-area-inset-left));
-  top: calc(12px + env(safe-area-inset-top));
-  background: #050b1db3;
-  color: #f6dfad;
-  border: 1px solid #e9c58230;
-  border-radius: 20px;
-  padding: 6px 10px;
-  font: 12px/1.4 system-ui, sans-serif;
-  letter-spacing: .03em;
+#hand-mirror :is(video, canvas) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+#hand-mirror video { transform: scaleX(-1); }
+#hand-preview .mirror-toggle {
+  width: 100%;
+  min-width: 132px;
+  height: 36px;
+  padding-inline: 11px;
+  border-radius: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: #ffebc1;
+  font: 12px/1.45 system-ui, sans-serif;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+#hand-preview button:focus-visible { outline-offset: -2px; }
+#hand-preview svg { width: 15px; height: 15px; }
+#hand-preview.compact .mirror-toggle svg { transform: rotate(180deg); }
+#hand-preview.compact #hand-mirror {
+  position: absolute;
+  width: 1px;
+  opacity: 0.001;
 }
 #hand-state::before {
   content: '';
   display: inline-block;
   width: 5px;
   height: 5px;
-  margin: 0 6px 2px 0;
+  margin: 0 7px 2px 0;
   border-radius: 50%;
   background: #ffdc93;
   box-shadow: 0 0 6px #ffc459;
 }
+@media (max-width: 600px), (max-height: 510px) {
+  #hand-preview {
+    --camera-width: clamp(132px, 36vw, 154px);
+    left: calc(8px + env(safe-area-inset-left));
+    top: calc(8px + env(safe-area-inset-top));
+    border-radius: 12px;
+  }
+  #hand-mirror { width: min(var(--camera-width), calc(21vh * var(--camera-aspect))); }
+  #hand-preview .mirror-toggle { font-size: 11px; height: 34px; min-width: 0; padding-inline: 7px; gap: 3px; }
+  #hand-preview.compact .mirror-toggle { min-width: 108px; }
+}
 #hand-target {
+  position: fixed;
+  z-index: 12;
+  pointer-events: none;
   left: -10px;
   top: -10px;
   width: 20px;
@@ -226,6 +277,61 @@ button:active svg {
   outline-offset: 4px;
   background: #ffd98166;
 }
-@media (max-width: 380px) {
-  #hand-state { font-size: 11px; padding: 5px 7px; left: 6px; }
+
+.hand-bar {
+  display: flex;
+  align-items: center;
+}
+#hand-preview .guide-toggle {
+  width: 33px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  margin-right: 2px;
+}
+#hand-preview .guide-toggle[aria-expanded='true'] {
+  color: #fff0c9;
+  background: #d4ac6517;
+}
+#hand-preview.compact :is(.guide-toggle,#hand-guide) { display:none; }
+#hand-guide:not([hidden]) {
+  position: relative;
+  text-align: center;
+  padding: 8px 0 11px;
+  border-top: 1px solid #e9c58230;
+  background: radial-gradient(ellipse at 50% 30%, #24344a91, #070d1d70);
+}
+#hand-guide button {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 32px;
+  border-radius: 0;
+}
+#hand-guide button:first-child { left: 0; }
+#hand-guide button:last-child { right: 0; }
+#hand-guide .guide-demo svg {
+  display: block;
+  width: calc(100% - 48px);
+  margin: auto auto 4px;
+  height: 51px;
+  stroke-width: 2.1;
+  fill: #202a3a;
+}
+.guide-demo strong, .guide-demo small {
+  display: block;
+  font: 500 13px/1.6 system-ui,sans-serif;
+  letter-spacing: .04em;
+  color: #fff2d6;
+}
+.guide-demo small { color:#ddc8a2; font-size:11px; font-weight:400; }
+@media (max-width: 600px), (max-height: 510px) {
+  #hand-preview .mirror-toggle { padding-right:0; }
+  #hand-preview .guide-toggle { width:27px; height:27px; }
+  #hand-guide .guide-demo svg { width:calc(100% - 34px); height:37px; margin-bottom:1px; }
+  #hand-guide button { width:25px; }
+  .guide-demo strong { font-size:12px; }
+  .guide-demo small { font-size:10px; }
+  #hand-guide:not([hidden]) { padding:4px 0 7px; }
+  body:has(#exhibit:not([hidden])) #hand-mirror { max-width:calc(12vh * var(--camera-aspect)); }
 }

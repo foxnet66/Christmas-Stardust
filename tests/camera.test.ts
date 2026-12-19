@@ -94,3 +94,36 @@ test('phone video clock works without render ticks, ignores ambiguous handedness
   assert.ok(cancelled && stopped && terminated && removed)
   assert.equal(frames,25)
 })
+
+test('desktop mirror reuses the inference stream and releases it when closed', async t => {
+  const stub = (key: string, value: unknown) => {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable:true, value })
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, key, old)
+      else Reflect.deleteProperty(globalThis, key)
+    })
+  }
+  let opens = 0, ended = 0, paused = false
+  const stream = { getVideoTracks:()=>[], getTracks:()=>[{ stop() { ended++ } }] }
+  const video = { srcObject:null, play() {}, pause() { paused=true } } as unknown as HTMLVideoElement
+  stub('document', { baseURI:'https://example.test/' })
+  stub('window', { isSecureContext:true, setTimeout, OffscreenCanvas:{}, createImageBitmap:{} })
+  stub('navigator', { mediaDevices:{ getUserMedia:async()=>{ opens++; return stream } } })
+  stub('Worker', class {
+    onmessage!: (event: unknown)=>void
+    postMessage() { this.onmessage({ data:{ ready:true } }) }
+    terminate() {}
+  })
+  const camera = new HandInput({trigger(){},rotate(){},stroke(){},zoom(){}},()=>{},false,video)
+  assert.equal(opens,0)
+  await camera.toggle()
+  assert.equal(camera.state,'on')
+  assert.equal(opens,1)
+  assert.equal(video.srcObject,stream)
+  assert.ok(video.muted && video.playsInline)
+  await camera.toggle()
+  assert.ok(paused)
+  assert.equal(ended,1)
+  assert.equal(video.srcObject,null)
+})
