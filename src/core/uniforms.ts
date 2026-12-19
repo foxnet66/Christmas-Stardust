@@ -1,0 +1,27 @@
+import { Vector2, Vector3, Vector4 } from 'three'
+export const uniforms = () => ({
+  uTime: { value: 0 },
+  uBackdrop: { value: new Vector2(0, 0) },
+  uJoin: { value: 0 },
+  uSwirl: { value: 0 },
+  uRibbon: { value: 0 },
+  uBow: { value: 0 },
+  uWave: { value: 0 },
+  uFlash: { value: -20 },
+  uAspect: { value: 1 },
+  uSize: { value: 1 },
+  uGain: { value: 1 },
+  uRange: { value: 12.8 },
+  uAttract: { value: new Vector3(0, 0, 0) },
+  uPointer: { value: new Vector3(10, 10, 0) },
+  uClick: { value: new Vector4(0, 0, -20, 0) },
+  uScreen: { value: new Vector2(1280, 720) },
+  uBlast: { value: -100 },
+  uOpen: { value: 0 },
+  uBase: { value: new Vector2(0.5, 0.1) },
+  uFlow: { value: 0 },
+  uDensity: { value: 1 },
+  uMix: { value: 0 },
+  uEye: { value: new Vector3() },
+})
+export type Shared = ReturnType<typeof uniforms>

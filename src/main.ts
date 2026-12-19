@@ -1,0 +1,221 @@
+import { Experience } from './keepsakes/experience'
+import { Controls } from './ui/controls'
+import { Sound } from './audio/score'
+import { HandInput } from './gestures/camera'
+import { bindInput } from './interactions/input'
+import { Quality } from './core/quality'
+import { extensions } from './core/extensions'
+import type { Player } from './core/player'
+import { clamp } from './utils/math'
+
+const canvas = document.querySelector<HTMLCanvasElement>('#stage')!
+async function start() {
+  const sound = new Sound()
+  const gl = canvas.getContext('webgl2', {
+    antialias: false,
+    alpha: false,
+    powerPreference: 'high-performance',
+  })
+  const mobile = matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 570
+  const quality = new Quality(mobile, !!navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+  const player: Player = gl
+    ? new (await import('./scenes/world')).World(canvas, sound.cue)
+    : new (await import('./scenes/compatibility')).Compatibility(canvas, sound.cue)
+  const state = player.seq
+  let active = true,
+    lost = false,
+    disposed = false,
+    raf = 0,
+    prev = 0
+  const set = (gather: boolean) => {
+    state.set(gather)
+    ui.morph(gather)
+    player.idle = 0
+  }
+  const ui = new Controls(async (action) => {
+    player.idle = 0
+    if (ex.busy && action !== 'screen' && action !== 'music' && action !== 'hands') return
+    if (action === 'settings') ex.edit()
+    if (action === 'toggle') set(!state.target)
+    if (action === 'gather' || action === 'scatter') set(action === 'gather')
+    if (action === 'music') {
+      try {
+        ui.music(await sound.toggle())
+      } catch {
+        ui.toast('当前浏览器无法开启声音')
+      }
+    }
+    if (action === 'replay') {
+      player.replay()
+      ui.morph(true)
+    }
+    if (action === 'screen') void ui.fullscreen()
+    if (action === 'hands') void hands.toggle()
+  })
+  let tracking = ''
+  const hands = new HandInput(
+    {
+      tracking: (label) => { tracking = label },
+      context: () => ex.context,
+      confirm: () => ex.confirm(),
+      swipe: (dir) => ex.turn(dir),
+      close: () => ex.close(),
+      heart: () => ex.heart(),
+      trigger: (pose) => {
+        if (ex.busy) return
+        if (pose === 'both') state.burst()
+        else if (state.intro || (pose === 'fist') !== state.target) set(pose === 'fist')
+        for (const e of extensions) e.gesture?.(pose, 1)
+      },
+      rotate: (delta) => {
+        if (ex.busy) return
+        player.idle = 0
+        player.yaw += delta
+        player.speed = delta * 0.66
+      },
+      stroke: (x, y) => {
+        player.idle = 0
+        if (ex.busy) return
+        const px = (1 + x) * canvas.clientWidth / 2
+        const py = (1 - y) * canvas.clientHeight / 2
+        ex.point(px, py, true)
+        if (mobile) {
+          ui.aim(px, py)
+          if (ex.display.hover) tracking = '捏合选中'
+        }
+        player.trails.move(x, y)
+      },
+      zoom: (factor) => {
+        player.idle = 0
+        if (ex.busy) {
+          ex.zoom(factor)
+          return
+        }
+        player.wantedZoom = clamp(player.wantedZoom * factor, 0.75, 2.24)
+      },
+      hint: () => sound.cue('hand'),
+    },
+    (mode, message) => {
+      ui.hands(mode, message)
+      if (mobile && !disposed) resize()
+    },
+    mobile,
+  )
+  let release: (() => void) | undefined
+  const ex = new Experience(canvas, player, ui, sound, () => {
+    release?.()
+    release = undefined
+  })
+  void ex.load().catch((e) => {
+    console.error(e)
+    ui.toast('相册载入失败，仍可欣赏星尘')
+  })
+  function inputs() {
+    if (!ex.busy && !release)
+      release = bindInput(
+        canvas,
+        player,
+        () => set(!state.target),
+        (x, y) => ex.tap(x, y),
+        (x, y) => ex.point(x, y),
+      )
+  }
+  inputs()
+  const events = new AbortController(),
+    signal = events.signal
+  function resize() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight
+    // Reserve headroom for the video pipeline while the camera is active.
+    const tier = mobile && hands.state !== 'off' ? Math.min(1, quality.tier) : quality.tier
+    if (w > 1 && h > 1 && !lost) player.size(w, h, devicePixelRatio || 1, tier, mobile)
+  }
+  function frame(time: number) {
+    if (!active || lost || disposed) return
+    const interval = prev ? (time - prev) / 1000 : 0
+    prev = time
+    if (quality.sample(interval)) resize()
+    const dt = Math.min(Math.max(interval, 0), 0.45)
+    hands.sample(time)
+    if (mobile) ui.tracking(ex.context === 'blocked' ? '' : tracking)
+    ex.before(dt)
+    player.frame(dt)
+    ex.after(dt)
+    inputs()
+    sound.tick()
+    for (const e of extensions) e.update?.(state.stage, state.clock, player.u.uJoin.value)
+    raf = requestAnimationFrame(frame)
+  }
+  function pause() {
+    active = false
+    cancelAnimationFrame(raf)
+    prev = 0
+    sound.pause(true)
+    document
+      .querySelectorAll<HTMLMediaElement>('.cs-cards :is(video,audio), #stardust-studio :is(video,audio)')
+      .forEach((el) => el.pause())
+    if (hands.state !== 'off') hands.stop()
+  }
+  function resume() {
+    if (lost || document.hidden || disposed) return
+    active = true
+    prev = 0
+    cancelAnimationFrame(raf)
+    sound.pause(false)
+    raf = requestAnimationFrame(frame)
+  }
+  function dispose() {
+    if (disposed) return
+    pause()
+    disposed = true
+    release?.()
+    ex.dispose()
+    events.abort()
+    ui.dispose()
+    sound.dispose()
+    for (const e of extensions) e.dispose?.()
+    player.dispose()
+  }
+  window.addEventListener('resize', resize, { signal })
+  window.visualViewport?.addEventListener('resize', resize, { signal })
+  document.addEventListener('visibilitychange', () => (document.hidden ? pause() : resume()), { signal })
+  window.addEventListener('pagehide', (e) => (e.persisted ? pause() : dispose()), { signal })
+  window.addEventListener(
+    'pageshow',
+    (e) => {
+      if (e.persisted) {
+        resize()
+        resume()
+      }
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'webglcontextlost',
+    (e) => {
+      e.preventDefault()
+      lost = true
+      pause()
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'webglcontextrestored',
+    () => {
+      lost = false
+      player.restore?.()
+      ex.display.restore()
+      resize()
+      resume()
+    },
+    { signal },
+  )
+  if (import.meta.hot) import.meta.hot.dispose(dispose)
+  resize()
+  if (!document.hidden) resume()
+}
+start().catch(() => {
+  const note = document.getElementById('notice')!
+  note.textContent = '画面初始化失败，请刷新页面或在支持 WebGL2 的浏览器中打开。'
+  note.classList.add('live')
+})

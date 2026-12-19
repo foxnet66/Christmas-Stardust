@@ -1,0 +1,421 @@
+.cs-cards {
+  --cs-serif:
+    'Baskerville', 'Iowan Old Style', Georgia, 'Songti SC', 'STSong', 'Noto Serif CJK SC',
+    'Source Han Serif SC', serif;
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  perspective: 1120px;
+  perspective-origin: 50% 42%;
+  pointer-events: none;
+  text-align: center;
+  font-family: var(--cs-serif);
+  user-select: none;
+}
+.cs-cards .cs-photo-copy,
+.cs-cards .cs-paper:not([inert]) {
+  pointer-events: auto;
+}
+.cs-cards .cs-photo-copy[inert] {
+  pointer-events: none;
+}
+.cs-cards .cs-photo-copy,
+.cs-cards .cs-writing {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #c796505a transparent;
+  overflow-wrap: anywhere;
+  -webkit-overflow-scrolling: touch;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.cs-cards :is(.cs-writing, .cs-photo-copy):focus-visible {
+  outline: 1px dotted #c796507f;
+  outline-offset: 3px;
+}
+.cs-cards .cs-photo-copy {
+  position: absolute;
+  top: 69%;
+  width: min(86vw, 620px);
+  max-height: calc(26% - env(safe-area-inset-bottom) * 0.5);
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff6e5;
+  text-shadow:
+    0 1px 4px #000,
+    0 1px 20px #000;
+  opacity: 0;
+  padding: 2px 4px 8px;
+}
+.cs-cards .cs-photo-copy:empty {
+  display: none;
+}
+.cs-cards .cs-photo-copy > * {
+  margin: 0;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.36s,
+    transform 0.5s cubic-bezier(0.2, 0.55, 0.23, 1);
+  white-space: pre-line;
+}
+.cs-cards .cs-photo-copy.cs-readable > * {
+  opacity: 1;
+  transform: none;
+}
+.cs-cards .cs-photo-meta {
+  color: #edce96;
+  font-size: clamp(12px, 1.62dvh, 15px);
+  letter-spacing: 0.155em;
+  line-height: 1.65;
+}
+.cs-cards .cs-photo-title {
+  font-size: clamp(20px, 3.2dvh, 33px);
+  font-weight: 500;
+  line-height: 1.48;
+  letter-spacing: 0.09em;
+}
+.cs-cards .cs-readable .cs-photo-title {
+  transition-delay: 0.13s;
+}
+.cs-cards .cs-photo-note {
+  font-size: clamp(14px, 1.92dvh, 18px);
+  font-weight: 400;
+  line-height: 1.8;
+  color: #f2e7d6;
+  letter-spacing: 0.047em;
+  text-wrap: pretty;
+}
+.cs-cards .cs-readable .cs-photo-note {
+  transition-delay: 0.27s;
+}
+.cs-cards .cs-photo-copy > * + * {
+  margin-top: clamp(4px, 0.97dvh, 12px);
+}
+
+.cs-cards .cs-paper {
+  --paper-pad: clamp(16px, 3.8dvh, 38px);
+  --paper-wrap: clamp(8px, 1.55dvh, 16px);
+  --foil: linear-gradient(
+    116deg,
+    #986331 0%,
+    #b17e30 13%,
+    #ffdc88 26%,
+    #b37935 43%,
+    #986331 59%,
+    #e4b55c 77%,
+    #a8682c 100%
+  );
+  position: absolute;
+  inset: 0 0 20%;
+  margin: auto;
+  height: min(58dvh, 536px, 136vw);
+  width: min(87vw, max(348px, 66dvh), 496px);
+  padding: var(--paper-pad) max(26px, var(--paper-pad));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(6px, 1.65dvh, 16px);
+  color: #3d251a;
+  color-scheme: light;
+  isolation: isolate;
+  background:
+    var(--cs-roughness) 0 0 / 180px 180px repeat,
+    linear-gradient(
+      104deg,
+      #9565130c,
+      transparent 15%,
+      #ffffff5e 38%,
+      #8153120b 62%,
+      #ffffff3c 82%,
+      #9751040e
+    ),
+    radial-gradient(ellipse at 56% 43%, #fffdf7 0%, #fff9ed 55%, #f8eace 100%);
+  border-radius: 1.8% 1.9% 48% 48% / 1.2% 1.1% 1.3% 1.3%;
+  border: 1px solid #ffedc9;
+  box-shadow:
+    0 1px 0 #c39858,
+    0 3px 0 -1px #ebcc92,
+    0 16px 31px -8px #08030659,
+    0 36px 65px -14px #0007,
+    0 1px 68px #ffd07a17;
+  backface-visibility: hidden;
+  transform-origin: center;
+}
+.cs-cards .cs-paper::before,
+.cs-cards .cs-paper::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+.cs-cards .cs-paper::before {
+  inset: var(--paper-wrap);
+  border: 1px solid;
+  border-image: var(--foil) 1;
+  opacity: 0.86;
+}
+.cs-cards .cs-paper::after {
+  --star-flower: radial-gradient(
+    circle at center,
+    #b67d2a 0 11%,
+    transparent 15% 30%,
+    #c69b50 34% 37%,
+    transparent 40%
+  );
+  inset: calc(var(--paper-wrap) + 4px);
+  border: 1px solid #b085414d;
+  border-radius: 16px;
+  background:
+    var(--star-flower) top left,
+    var(--star-flower) top right,
+    var(--star-flower) bottom left,
+    var(--star-flower) bottom right;
+  background-size: 10px 10px;
+  background-repeat: no-repeat;
+  background-origin: border-box;
+}
+.cs-cards .cs-vignette {
+  display: block;
+  height: min(35%, 156px);
+  width: auto;
+  max-width: 100%;
+  flex: 0 0 auto;
+  mix-blend-mode: multiply;
+  object-fit: contain;
+  pointer-events: none;
+}
+.cs-cards .cs-type {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2em;
+  width: 100%;
+  font-size: clamp(9px, 1.42dvh, 13px);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #875520;
+  font-family: 'Baskerville', 'Iowan Old Style', Georgia, serif;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.cs-cards .cs-type::before,
+.cs-cards .cs-type::after {
+  content: '';
+  flex: 0 1 clamp(20px, 9%, 46px);
+  height: 1px;
+  background: var(--foil);
+  opacity: 0.76;
+}
+.cs-cards .cs-writing {
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 0;
+  padding-inline: 4px;
+}
+.cs-cards .cs-message,
+.cs-cards .cs-dedication,
+.cs-cards .cs-media-missing {
+  margin: 0;
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+.cs-cards .cs-message {
+  font-size: clamp(14px, 1.93dvh, 17px);
+  line-height: 1.9;
+  letter-spacing: 0.025em;
+  color: #533e30;
+  font-weight: 500;
+}
+.cs-cards .cs-dedication {
+  font-size: clamp(20px, 3.35dvh, 32px);
+  letter-spacing: 0.075em;
+  font-weight: 600;
+  line-height: 1.48;
+  text-wrap: balance;
+  color: #69232a;
+}
+.cs-cards .cs-flourish {
+  color: #bc8831;
+  text-indent: 100%;
+  overflow: hidden;
+  width: 10px;
+  height: 14px;
+  background: var(--foil);
+  clip-path: polygon(50% 0, 61% 37%, 100% 50%, 61% 62%, 50% 100%, 37% 62%, 0 50%, 37% 37%);
+  margin: clamp(3px, 1.1dvh, 14px) auto;
+}
+.cs-cards .cs-paper[data-kind='letter'] {
+  gap: clamp(4px, 1dvh, 10px);
+}
+.cs-cards .cs-paper[data-kind='letter'] .cs-message {
+  text-align: left;
+  font-size: clamp(14px, 1.83dvh, 16px);
+  line-height: 1.85;
+}
+.cs-cards .cs-paper[data-kind='letter'] .cs-vignette {
+  height: 18%;
+}
+.cs-cards .cs-paper[data-kind='letter'] .cs-dedication {
+  font-size: clamp(18px, 2.75dvh, 26px);
+}
+.cs-cards button.cs-full {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  color: #712735;
+  font: 500 13px/1.5 var(--cs-serif);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  width: auto;
+  height: 32px;
+  flex: none;
+  padding: 0 12px;
+  letter-spacing: 0.12em;
+  text-decoration: underline;
+  text-underline-offset: 0.42em;
+  text-decoration-color: #b78d4a;
+}
+.cs-cards button.cs-full:focus-visible {
+  outline: 1px solid #8e672d;
+}
+.cs-cards button.cs-full[hidden] {
+  display: none;
+}
+.cs-cards .cs-player {
+  display: block;
+  width: 100%;
+  pointer-events: auto;
+  touch-action: manipulation;
+  margin-inline: auto;
+  flex: 0 0 auto;
+}
+.cs-cards audio.cs-player {
+  height: 48px;
+  max-width: 340px;
+  border-radius: 26px;
+  background: #f3ead7;
+}
+.cs-cards video.cs-player {
+  height: 48%;
+  object-fit: contain;
+  background: #100f19;
+  border-radius: 5px;
+}
+.cs-cards .cs-paper[data-kind='video'] .cs-vignette {
+  height: 14%;
+}
+.cs-cards .cs-paper[data-kind='video'] .cs-message {
+  font-size: 14px;
+}
+.cs-cards .cs-paper[data-kind='video'] .cs-dedication {
+  font-size: 20px;
+}
+.cs-cards .cs-paper[data-kind='video'] .cs-flourish {
+  display: none;
+}
+.cs-cards .cs-media-missing {
+  font-size: 13px;
+  color: #74322b;
+}
+
+@media (max-width: 520px) {
+  .cs-cards .cs-paper {
+    --paper-pad: clamp(22px, 7.2vw, 30px);
+  }
+  .cs-cards .cs-type {
+    font-size: 10px;
+    letter-spacing: 0.153em;
+  }
+  .cs-cards .cs-message {
+    font-size: 14px;
+  }
+  .cs-cards .cs-dedication {
+    font-size: clamp(18px, 5.6vw, 25px);
+  }
+  .cs-cards .cs-photo-title {
+    font-size: 21px;
+  }
+  .cs-cards .cs-photo-note {
+    font-size: 15px;
+  }
+}
+@media (max-height: 550px) {
+  .cs-cards .cs-paper {
+    width: min(78vw, 430px);
+    --paper-pad: 19px;
+    gap: 5px;
+  }
+  .cs-cards .cs-photo-copy {
+    max-height: 27%;
+    width: min(84vw, 620px);
+    padding-bottom: 3px;
+  }
+  .cs-cards .cs-photo-title {
+    font-size: 17px;
+  }
+  .cs-cards .cs-photo-note {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .cs-cards .cs-photo-meta {
+    font-size: 11px;
+  }
+  .cs-cards .cs-photo-copy > * + * {
+    margin-top: 2px;
+  }
+  .cs-cards .cs-dedication {
+    font-size: 17px;
+  }
+  .cs-cards .cs-message {
+    font-size: 13px;
+    line-height: 1.66;
+  }
+  .cs-cards .cs-paper .cs-vignette {
+    height: 29%;
+  }
+  .cs-cards .cs-type {
+    font-size: 9px;
+  }
+  .cs-cards .cs-flourish {
+    height: 7px;
+    margin: 1px auto;
+  }
+  .cs-cards .cs-paper[data-kind='letter'] .cs-vignette,
+  .cs-cards .cs-paper[data-kind='video'] .cs-vignette {
+    display: none;
+  }
+  .cs-cards .cs-paper[data-kind='letter'] .cs-message {
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .cs-cards button.cs-full {
+    height: 24px;
+  }
+  .cs-cards audio.cs-player {
+    height: 34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-cards .cs-photo-copy > * {
+    transition: none;
+  }
+}
+
+.cs-cards .cs-paper:not([data-kind='letter']) .cs-message {
+  text-wrap: balance;
+}
+@media (max-width: 360px) and (max-height: 660px) {
+  .cs-cards .cs-paper[data-kind='video'] .cs-vignette {
+    height: 7%;
+  }
+  .cs-cards .cs-paper[data-kind='audio'] .cs-vignette {
+    height: 25%;
+  }
+}

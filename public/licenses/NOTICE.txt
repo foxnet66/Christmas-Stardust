@@ -1,0 +1,11 @@
+Christmas Stardust | runtime components
+Three.js r180, including the postprocessing add-ons. See three.txt for the MIT license.
+GSAP 3.13.0. Copyright (c) 2008-2025 GreenSock. All rights reserved.
+https://gsap.com/standard-license
+MediaPipe Tasks Vision 0.10.22-rc.20250304, distributed by Google under Apache 2.0.
+The original JavaScript and WebAssembly runtimes are included in vision/.
+https://www.npmjs.com/package/@mediapipe/tasks-vision
+Hand Landmarker (float16, version 1) is distributed as the original model package.
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+The composition, procedural surfaces, particle paths and synthesized sound score are original to this project.

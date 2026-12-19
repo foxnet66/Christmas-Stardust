@@ -1,0 +1,163 @@
+#controls.concealed {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+#exhibit,
+#exhibit * {
+  box-sizing: border-box;
+}
+#exhibit {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  touch-action: none;
+}
+.ex-touch {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+#exhibit button,
+#star-replay {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  z-index: 10;
+  color: #ffedc4;
+  width: 44px;
+  height: 44px;
+  background: #090f1d85;
+  backdrop-filter: blur(14px);
+  border: 1px solid #f0ce894a;
+  border-radius: 44px;
+  transition:
+    background 0.28s ease,
+    border 0.28s ease;
+}
+#exhibit[hidden],
+#exhibit [hidden],
+#star-replay[hidden] {
+  display: none;
+}
+#exhibit button:hover,
+#star-replay:hover {
+  background: #473424aa;
+  border-color: #e8c983a3;
+}
+.ex-close,
+.ex-skip,
+.ex-again,
+.ex-count {
+  top: calc(18px + env(safe-area-inset-top));
+}
+.ex-close,
+.ex-skip,
+.ex-next {
+  right: max(2vw, 14px);
+}
+.ex-prev,
+.ex-again {
+  left: max(2vw, 14px);
+}
+.ex-prev,
+.ex-next {
+  top: 37%;
+  transform: translateY(-50%);
+}
+#exhibit .ex-skip,
+#exhibit .ex-play,
+#star-replay {
+  width: auto;
+  padding: 0 19px;
+  font: 13px/1.2 system-ui;
+  letter-spacing: 0.12em;
+}
+#star-replay,
+.ex-play {
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+}
+#star-replay {
+  bottom: calc(80px + env(safe-area-inset-bottom));
+}
+.ex-count,
+.ex-note {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #e8c78d;
+  text-align: center;
+}
+.ex-count {
+  font:
+    14px/44px Georgia,
+    serif;
+  letter-spacing: 0.18em;
+  white-space: pre;
+}
+.ex-note {
+  bottom: 15%;
+  pointer-events: auto;
+  cursor: pointer;
+  font:
+    15px/1.7 'Songti SC',
+    serif;
+  letter-spacing: 0.19em;
+  white-space: nowrap;
+  animation: hint-in 0.6s ease-out;
+}
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+@media (max-width: 620px) {
+  #exhibit .ex-prev,
+  #exhibit .ex-next {
+    width: 35px;
+    height: 52px;
+    background: transparent;
+    border-color: transparent;
+    backdrop-filter: none;
+  }
+  .ex-prev {
+    left: 1px;
+  }
+  .ex-next {
+    right: 1px;
+  }
+}
+@media (max-width: 345px) {
+  #controls {
+    right: 8px;
+    gap: 0;
+    padding: 2px;
+  }
+  #controls button {
+    width: 15vw;
+  }
+}
+@media (max-height: 510px) {
+  .ex-close,
+  .ex-skip,
+  .ex-again,
+  .ex-count {
+    top: 4px;
+  }
+  .ex-count {
+    line-height: 30px;
+  }
+  .ex-note {
+    bottom: 8%;
+  }
+  .ex-play {
+    bottom: 4px;
+    left: 22%;
+  }
+}
