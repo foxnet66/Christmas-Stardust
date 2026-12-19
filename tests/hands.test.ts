@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { classify, Recognizer, type Hand } from '../src/gestures/recognition'
+import { pickTarget, pointer, lockMs, type Target } from '../src/gestures/aim'
+import { Journey } from '../src/keepsakes/journey'
 
 const samples = JSON.parse(
   readFileSync(new URL('./fixtures/landmarks.json', import.meta.url), 'utf8'),
@@ -588,3 +590,66 @@ test('desktop mirror reports the live hand, neutral marker, both turn labels and
   assert.equal(origin, undefined)
   assert.ok(labels.has('请将手移入画面'))
 })
+
+test('hand targeting snaps to a visible item and tolerates edge jitter without trapping the cursor', () => {
+  const gift: Target = { kind: 'gift', index: 0, x: 100, y: 200, w: 34, h: 34 }
+  const photo: Target = { ...gift, kind: 'photo', x: 165 }
+  assert.equal(pickTarget([gift, photo], 62, 200), gift)
+  assert.equal(pickTarget([gift, photo], 50, 200, gift), gift)
+  assert.equal(pickTarget([gift, photo], 36, 200, gift), undefined)
+  assert.equal(pickTarget([gift, photo], 151, 200, gift), photo)
+  assert.equal(pickTarget([], 100, 200, gift), undefined)
+})
+
+for (const mobile of [false, true]) {
+  test((mobile ? 'phone' : 'desktop') + ' lower gift stays locked during pinch, then opens only after release', () => {
+    const w = mobile ? 390 : 1440, h = mobile ? 844 : 900
+    const hand = move(point[0], 0, .24)
+    const ref = pointer(hand.points, mobile)
+    assert.ok(hand.points[0].y < 1 && (1 - ref.y) / 2 > .7)
+    const gift: Target = { kind: 'gift', index: 0, x: (1 + ref.x)*w/2, y: (1 - ref.y)*h/2 - 24, w: 36, h: 32 }
+    for (const steps of [2, 6, 8]) {
+      const j = new Journey()
+      let lock: Target | undefined, now = 0, renewed = 0
+      const tracker = new Recognizer({
+        context: () => j.context,
+        targeting: () => !!lock,
+        holdTarget: () => { renewed = now },
+        clearAim: () => { lock = undefined },
+        stroke: (x, y) => {
+          lock = pickTarget([gift], (1+x)*w/2, (1-y)*h/2, lock)
+          renewed = now
+        },
+        confirm: () => lock ? j.select(lock) : j.unwrap(),
+        rotate: () => assert.fail('unexpected rotation'),
+        zoom: () => assert.fail('unexpected zoom'),
+        trigger: () => assert.fail('unexpected pose'),
+      }, mobile)
+      let ms = 0
+      function feed(amount: number, count = 1) {
+        const points = structuredClone(hand.points)
+        for (const axis of ['x','y','z'] as const) {
+          const a = points[4][axis] ?? 0, b = points[8][axis] ?? 0
+          points[4][axis] = a + (b-a) * amount * .38
+          points[8][axis] = b - (b-a) * amount * .62
+        }
+        for (let i = 0; i < count; i++) {
+          now += 190 // simulate delayed delivery while rendering
+          if (now - renewed > lockMs) lock = undefined
+          tracker.update([{ points }], ms += 66, point[0].aspect)
+        }
+      }
+      feed(0, 8)
+      assert.equal(lock, gift)
+      for (let i = 1; i <= steps; i++) feed(i/steps)
+      feed(1, 5)
+      assert.equal(j.phase, 'fly')
+      j.step(1)
+      feed(1, 10)
+      assert.equal(j.phase, 'inspect')
+      feed(0, 9)
+      feed(1, 8)
+      assert.equal(j.phase, 'opening')
+    }
+  })
+}

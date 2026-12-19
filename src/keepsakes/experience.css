@@ -161,3 +161,13 @@
     left: 22%;
   }
 }
+.ex-note.gesture {
+  font: 500 14px/1.5 system-ui, sans-serif;
+  letter-spacing: .04em;
+  color: #ffefc6;
+  background: #030916e8;
+  box-shadow: 0 6px 18px #0105114d;
+  border-radius: 20px;
+  padding: 8px 17px;
+  border: 1px solid #e9c58270;
+}

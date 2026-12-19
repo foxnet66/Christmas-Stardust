@@ -260,23 +260,70 @@ button:active svg {
   #hand-preview .mirror-toggle { font-size: 11px; height: 34px; min-width: 0; padding-inline: 7px; gap: 3px; }
   #hand-preview.compact .mirror-toggle { min-width: 108px; }
 }
+/* The dark keyline keeps the reticle visible over both HDR sparks and sky. */
 #hand-target {
-  position: fixed;
-  z-index: 12;
   pointer-events: none;
-  left: -10px;
-  top: -10px;
-  width: 20px;
-  height: 20px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 14;
+  --size: 42px;
+  --ink: #040b1b;
+  --light: #fff3c3;
+}
+#hand-target i, #hand-target b, #hand-target span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+#hand-target i {
+  width: var(--size);
+  height: var(--size);
   border-radius: 50%;
-  border: 1px solid #fff5d5;
-  box-shadow: 0 0 9px #ffcc76a8, inset 0 0 7px #2515079c;
+  border: 2px solid var(--light);
+  box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink), 0 0 17px #ffcd72a1;
+  background: #02071370;
+  transition: width .14s, height .14s, background .14s;
 }
-#hand-target.on {
-  outline: 1px solid #f5d08a;
-  outline-offset: 4px;
-  background: #ffd98166;
+#hand-target b {
+  width: 10px;
+  height: 10px;
+  background: #fffdeb;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--ink), 0 0 12px #ffdb8d;
 }
+#hand-target i::before, #hand-target i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 9px;
+  border-radius: 4px;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 calc(var(--size)/2) var(--light), 0 calc(var(--size)/-2) var(--light);
+  filter: drop-shadow(0 0 1px #000);
+}
+#hand-target i::after { transform: translate(-50%, -50%) rotate(90deg); }
+#hand-target.guide i { border-style: dashed; }
+#hand-target.guide i::before, #hand-target.guide i::after { display: none; }
+#hand-target.on { --light: #ffdb83; }
+#hand-target.on i { background: transparent; border-width: 3px; }
+#hand-target.on b { display: none; }
+#hand-target span {
+  white-space: nowrap;
+  padding: 7px 14px;
+  border: 1px solid #ffdb91;
+  border-radius: 100px;
+  font: 550 14px/1.4 system-ui, sans-serif;
+  letter-spacing: .04em;
+  background: #040a19f5;
+  color: #fff3cf;
+  box-shadow: 0 3px 14px #0009;
+}
+#hand-target span:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { #hand-target i { transition: none; } }
 
 .hand-bar {
   display: flex;

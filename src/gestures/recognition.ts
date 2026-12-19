@@ -1,3 +1,4 @@
+import { pointer } from './aim'
 import { clamp } from '../utils/math'
 
 export type Landmark = { x: number; y: number; z?: number }
@@ -7,6 +8,10 @@ export type GestureContext = 'tree' | 'photo' | 'gift' | 'blocked'
 export interface Feedback {
   context?: () => GestureContext
   confirm?: () => boolean
+  targeting?: () => boolean
+  holdTarget?: () => void
+  locate?: (x: number, y: number) => void
+  clearAim?: () => void
   swipe?: (direction: number) => void
   close?: () => void
   heart?: () => void
@@ -95,6 +100,8 @@ export class Recognizer {
   private stillAt = 0
   private allowed = 0
   private lastX = 0
+  private pointingGap = 0
+  private curlingSince = -1
   private pinchX = 0
   private pinchStartY = 0
   private pinchBlocked = false
@@ -121,6 +128,7 @@ export class Recognizer {
   }
   private forgetTracking() {
     this.path.length = 0
+    this.curlingSince = -1
     this.pinchChecked = this.pinchBlocked = this.scaling = false
     this.pairFrames = 0
     this.heartSince = -1
@@ -268,6 +276,15 @@ export class Recognizer {
         h.points.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z ?? 0)),
     )
     this.interpret(ok, ms, aspect, context)
+    if (context !== 'tree' || ok.length > 1 || (!ok.length && ms - this.recent > 250)) {
+      this.feedback.clearAim?.()
+    } else if (ok.length === 1 && this.prior.length && !this.waitFor) {
+      if (this.intent === 'open' || this.intent === 'fist') this.feedback.clearAim?.()
+      if (this.intent === 'idle' || this.intent === 'open') {
+        const pos = pointer(this.prior, this.mobile)
+        this.feedback.locate?.(pos.x, pos.y)
+      }
+    }
     const showOrigin = context === 'tree' && ok.length === 1 && this.intent === 'open'
     this.feedback.landmarks?.(ok, aspect, showOrigin ? this.turnOrigin : undefined)
   }
@@ -323,7 +340,7 @@ export class Recognizer {
     const heart = !!this.feedback.heart && pair && heartShape(ok[0].points, ok[1].points, aspect)
     if (context === 'blocked') this.signal('手势暂停')
     if (this.waitFor) {
-      if (context !== 'blocked') this.signal('请先松手')
+      if (context !== 'blocked') this.signal(this.waitFor === 'pinch' ? '请松开两指' : '请先松手')
       const same = this.waitFor === 'heart' ? heart : pose === this.waitFor
       if (same) this.released = -1
       else if (this.released < 0) this.released = ms
@@ -420,7 +437,14 @@ export class Recognizer {
       }
       this.intent = pose
     }
-    if (pose === 'pinch' && context === 'tree') {
+    // Renew the lock on actual closing samples, not on a render timer.
+    // On slow devices the interval between detections can be substantial.
+    if (context === 'tree' && !pair && this.feedback.targeting?.()) {
+      if ((pose === 'pinch' && !this.pinchChecked) ||
+          (pose === 'idle' && ms - this.mark < 240 && current.gap < this.pointingGap - .12))
+        this.feedback.holdTarget?.()
+    }
+    if (pose === 'pinch' && context === 'tree' && !this.feedback.targeting?.()) {
       // A turning palm can briefly look like a pinch edge-on. Neither
       // selection nor zoom may consume that motion, including on release.
       const dx = Math.abs(x - this.pinchX) * aspect
@@ -452,7 +476,7 @@ export class Recognizer {
       this.signal(label)
     }
     if (held > 190 && pose !== this.locked) this.locked = 'idle'
-    if (pose !== 'pinch' && held > 100) this.pinchChecked = false
+    if (pose !== 'pinch' && (held > 100 || (pose === 'point' && held > 35))) this.pinchChecked = false
     if (pose === 'pinch' && held > 46 && !this.pinchChecked) {
       this.pinchChecked = true
       if (context !== 'photo' && this.feedback.confirm?.()) {
@@ -494,8 +518,19 @@ export class Recognizer {
         this.pinchGap = current.gap
       }
     } else if (pose === 'point' && held > 35) {
-      const gain = this.mobile ? 1.42 : 1.24
-      this.feedback.stroke(clamp((1 - 2 * p[8].x) * gain, -1, 1), clamp((1 - 2 * p[8].y) * gain, -1, 1))
+      // Keep the acquired object when the index curls toward the thumb.
+      // Otherwise the falling fingertip can leave the box before contact.
+      if (this.feedback.targeting?.() && this.pointingGap - current.gap > .12) {
+        if (this.curlingSince < 0) this.curlingSince = ms
+        if (ms - this.curlingSince < 480) {
+          this.feedback.holdTarget?.()
+          return
+        }
+      }
+      this.curlingSince = -1
+      this.pointingGap = current.gap
+      const pos = pointer(p, this.mobile)
+      this.feedback.stroke(pos.x, pos.y)
     } else if (
       (pose === 'both' || pose === 'open' || pose === 'fist') &&
       (pose !== 'open' || !this.palmClaimed) &&

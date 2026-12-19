@@ -59,6 +59,15 @@ async function start() {
       landmarks: (found, _aspect, origin) => ui.preview.draw(found, origin),
       context: () => ex.context,
       confirm: () => ex.confirm(),
+      targeting: () => !!ex.handTarget,
+      holdTarget: () => ex.holdTarget(),
+      locate: (x, y) => {
+        if (!ex.handTarget) ui.aim((1+x)*canvas.clientWidth/2, (1-y)*canvas.clientHeight/2, false)
+      },
+      clearAim: () => {
+        ex.releaseHand()
+        ui.clearAim()
+      },
       swipe: (dir) => ex.turn(dir),
       close: () => ex.close(),
       heart: () => ex.heart(),
@@ -84,7 +93,6 @@ async function start() {
         const py = (1 - y) * canvas.clientHeight / 2
         ex.point(px, py, true)
         ui.aim(px, py)
-        if (ex.display.hover) tracking = '捏合选中'
         player.trails.move(x, y)
       },
       zoom: (factor) => {
@@ -99,6 +107,8 @@ async function start() {
     },
     (mode, message) => {
       ui.hands(mode, message)
+      if (mode !== 'on') ex.releaseHand()
+      ex.giftPrompt()
       if (mobile && !disposed) resize()
     },
     mobile,
@@ -141,8 +151,17 @@ async function start() {
     const dt = Math.min(Math.max(interval, 0), 0.45)
     hands.sample(time)
     if (hands.state === 'on') {
-      ui.preview.guide.context(ex.context)
-      ui.tracking(ex.context === 'blocked' ? '手势暂停' : tracking || '请将手移入画面')
+      const context = ex.context
+      const target = ex.handTarget
+      ui.preview.guide.context(context, target?.kind === 'gift')
+      if (context === 'tree') ui.showAim(target)
+      else ui.clearAim()
+      if (ex.j.phase === 'inspect' && ex.j.selected?.kind === 'gift')
+        ex.giftPrompt(tracking === '请松开两指')
+      ui.tracking(context === 'blocked' ? '手势暂停'
+        : target ? (target.kind === 'gift' ? '礼盒已瞄准' : '照片已瞄准')
+        : tracking === '已识别单手' && context === 'tree' ? '请只伸食指'
+        : tracking || '请将手移入画面')
     }
     ex.before(dt)
     player.frame(dt)

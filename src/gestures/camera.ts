@@ -163,7 +163,7 @@ export class HandInput {
       this.state = 'on'
       this.followFrames(id)
       this.feedback.tracking?.('请将手移入画面')
-      this.status('on', '掌心越过金色区域换向 · 双手拉开或靠近缩放')
+      this.status('on', '只伸食指移动准星。金圈锁定礼盒后捏一下，礼盒飞近后松开再捏一次。')
     } catch (err) {
       if (id === this.session)
         this.stop(

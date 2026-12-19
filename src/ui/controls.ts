@@ -1,4 +1,6 @@
 import './style.css'
+import type { Target } from '../gestures/aim'
+import { clamp } from '../utils/math'
 import { HandPreview } from './hand-preview'
 type Action = 'toggle' | 'hands' | 'music' | 'replay' | 'screen' | 'settings'
 const paths = {
@@ -26,6 +28,9 @@ export class Controls {
   private notice = document.getElementById('notice')!
   readonly preview = new HandPreview()
   private target = document.createElement('div')
+  private caption = document.createElement('span')
+  private cursor?: { x: number; y: number; time: number; ready: boolean }
+  handsOn = false
   private buttons = {} as Record<Action, HTMLButtonElement>
   private waiting = 0
   private hide = 0
@@ -33,6 +38,8 @@ export class Controls {
   constructor(private action: (k: Action | 'gather' | 'scatter') => void) {
     this.target.id = 'hand-target'
     this.target.setAttribute('aria-hidden', 'true')
+    this.target.innerHTML = '<i></i><b></b>'
+    this.target.append(this.caption)
     this.target.hidden = true
     document.body.append(this.target)
     const signal = this.close.signal
@@ -111,16 +118,42 @@ export class Controls {
   music(on: boolean) {
     this.icon('music', on ? 'music' : 'mute', on ? '静音 · M' : '开启音乐 · M', on)
   }
-  aim(x: number, y: number) {
-    this.target.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'
+  aim(x: number, y: number, ready = true) {
+    this.cursor = { x, y, ready, time: performance.now() }
+  }
+  clearAim() {
+    this.cursor = undefined
+    this.target.hidden = true
+  }
+  showAim(hit?: Target) {
+    const pos = this.cursor
+    if (!hit && (!pos || performance.now() - pos.time > 320)) {
+      if (!this.target.hidden) this.clearAim()
+      return
+    }
+    const x = clamp(hit?.x ?? pos!.x, 23, innerWidth - 23)
+    const y = clamp(hit?.y ?? pos!.y, 23, innerHeight - 23)
+    const size = hit ? clamp(Math.max(hit.w, hit.h) + 16, 60, 150) : pos!.ready ? 42 : 30
+    const hint = hit ? (hit.kind === 'gift' ? '捏合选中礼盒' : '捏合查看照片') : ''
+    const el = this.target
+    if (el.hidden) el.hidden = false
+    el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'
+    el.style.setProperty('--size', Math.round(size) + 'px')
+    el.classList.toggle('on', !!hit)
+    el.classList.toggle('guide', !hit && !pos?.ready)
+    if (this.caption.textContent !== hint) this.caption.textContent = hint
+    if (hit) {
+      const offset = (size / 2 + 27) * (y < size / 2 + 55 ? 1 : -1)
+      this.caption.style.top = offset + 'px'
+      this.caption.style.left = (clamp(x, 76, innerWidth - 76) - x) + 'px'
+    }
   }
   tracking(label: string) {
     this.preview.status(label)
-    const hide = label !== '食指指向' && label !== '捏合选中'
-    if (this.target.hidden !== hide) this.target.hidden = hide
-    this.target.classList.toggle('on', label === '捏合选中')
   }
   hands = (state: 'on' | 'off' | 'loading', text?: string) => {
+    this.handsOn = state === 'on'
+    if (!this.handsOn) this.clearAim()
     const warming = state === 'loading' && !!this.preview.video.srcObject
     this.preview.active(state === 'on' || warming)
     if (state !== 'on') this.tracking(warming ? '正在识别' : '')

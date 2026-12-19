@@ -17,7 +17,7 @@ const lessons = {
   pinch: ['捏住再上下移', '向上放大 · 向下缩小', '<path fill="none" d="M46 8V48M41 13 46 8 51 13M41 43 46 48 51 43"/>'+hand(pinch,84)],
   gather: ['握拳聚拢', '保持约 0.4 秒', hand(fist,78)],
   scatter: ['张掌散开', '重新张掌停稳 0.6 秒', hand(palm,78)],
-  select: ['选择照片或礼盒', '食指指向 · 捏合确认', hand(point,78)+hand(pinch,78)],
+  select: ['食指瞄准礼盒', '金圈锁定后捏一下', hand(point,78)+hand(pinch,78)],
   burst: ['星尘绽放', '双掌张开 · 停稳不动', double],
   heart: ['隐藏祝福', '双手比心约半秒', hand(halfHeart,58)+hand(halfHeart,98,true)],
   album: ['切换照片', '向左或向右挥动', arrows+hand(palm,78)],
@@ -26,7 +26,7 @@ const lessons = {
 }
 type Lesson = keyof typeof lessons
 const pages: Record<'tree'|'photo'|'gift', Lesson[]> = {
-  tree: ['wave', 'stretch', 'pinch', 'gather', 'scatter', 'select', 'burst', 'heart'],
+  tree: ['select', 'wave', 'stretch', 'pinch', 'gather', 'scatter', 'burst', 'heart'],
   photo: ['album', 'stretch', 'close'],
   gift: ['open', 'close'],
 }
@@ -74,8 +74,11 @@ export class GestureGuide {
     this.page = 0
     this.play()
   }
-  context(mode: GestureContext) {
-    if (mode === 'blocked' || mode === this.mode) return
+  private aimingGift = false
+  context(mode: GestureContext, aimingGift = false) {
+    const acquired = aimingGift && !this.aimingGift
+    this.aimingGift = aimingGift
+    if (mode === 'blocked' || (mode === this.mode && !acquired)) return
     this.mode = mode
     this.page = 0
     this.play()

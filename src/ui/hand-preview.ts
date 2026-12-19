@@ -14,6 +14,7 @@ export class HandPreview {
   private overlay = document.createElement('canvas')
   private ctx = this.overlay.getContext('2d')
   private compact = false
+  private restoreAfterCard = false
   constructor() {
     this.panel.id = 'hand-preview'
     this.panel.hidden = true
@@ -34,11 +35,24 @@ export class HandPreview {
     this.label.id = 'hand-state'
     this.label.setAttribute('role', 'status')
     this.toggle.prepend(this.label)
-    this.toggle.onclick = () => this.collapse(!this.compact)
+    this.toggle.onclick = () => {
+      this.restoreAfterCard = false
+      this.collapse(!this.compact)
+    }
     this.collapse(false)
     bar.append(this.toggle, this.guide.toggle)
     this.panel.append(frame, bar, this.guide.element)
     document.body.append(this.panel)
+  }
+  readingCard(reading: boolean) {
+    // Leave the status pill available above the card on small screens.
+    if (reading && !this.compact && matchMedia('(max-width: 600px), (max-height: 510px)').matches) {
+      this.restoreAfterCard = true
+      this.collapse(true)
+    } else if (!reading && this.restoreAfterCard) {
+      this.restoreAfterCard = false
+      this.collapse(false)
+    }
   }
   private collapse(compact: boolean) {
     this.compact = compact

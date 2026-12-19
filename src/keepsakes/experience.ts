@@ -3,6 +3,7 @@ import type { Player } from '../core/player'
 import type { Controls } from '../ui/controls'
 import type { Sound } from '../audio/score'
 import { Journey, same, FILM, place, type Selection } from './journey'
+import { pickTarget, lockMs } from '../gestures/aim'
 import { clamp, smooth } from '../utils/math'
 import { Album } from './library'
 import { Display } from './display'
@@ -24,7 +25,6 @@ export class Experience {
   private blockedTime = 0
   private readonly manualPointers = new Set<number>()
   private lastHand?: Selection
-  private pointed = 0
   private hoverTime = 0
   private revealed = false
   private queued = false
@@ -81,7 +81,7 @@ export class Experience {
     this.bindManualGuard(signal)
     this.bindShield()
     window.addEventListener('keydown', this.key, { signal, capture: true })
-    canvas.addEventListener('pointerleave', () => this.unhover(), { signal })
+    canvas.addEventListener('pointerleave', () => { if (!this.lastHand) this.unhover() }, { signal })
     canvas.addEventListener('pointerdown', () => this.unhover(), { signal })
     document.addEventListener('stardust:media', (e) => sound.duck((e as CustomEvent<boolean>).detail), {
       signal,
@@ -164,16 +164,27 @@ export class Experience {
     this.lastHand = undefined
     this.canvas.style.cursor = ''
   }
+  get handTarget() {
+    if (!this.lastHand || this.context !== 'tree' || performance.now() - this.hoverTime > lockMs) return
+    return this.display.hits.find(hit => same(this.lastHand, hit))
+  }
+  holdTarget() {
+    if (this.handTarget) this.hoverTime = performance.now()
+  }
+  releaseHand() {
+    if (this.lastHand) this.unhover()
+  }
   point(x: number, y: number, hand = false) {
     if (this.busy || this.player.held) return
-    const radius = this.canvas.clientWidth < 600 ? 21 : 14
-    const item = this.display.hit(x, y, hand ? radius : 3)
-    // A pinch stops emitting pointing samples, so retain the last valid
-    // target across that transition, but clear it on an explicit miss.
+    const now = performance.now()
+    // A small mouse movement must not steal focus as the hand starts pinching.
+    if (!hand && this.handTarget) return
+    const item = hand
+      ? pickTarget(this.display.hits, x, y, this.handTarget)
+      : this.display.hit(x, y, 3)
     this.lastHand = hand ? item : undefined
-    if (this.lastHand) this.pointed = performance.now()
     this.display.hover = item
-    this.hoverTime = performance.now()
+    this.hoverTime = now
     this.canvas.style.cursor = item ? 'pointer' : ''
   }
   tap(x: number, y: number) {
@@ -183,18 +194,12 @@ export class Experience {
   }
   confirm() {
     if (this.context === 'blocked') return false
-    if (this.j.context === 'gift') {
+    if (this.j.phase === 'inspect' && this.j.selected?.kind === 'gift') {
       this.open()
       return true
     }
-    if (
-      this.lastHand &&
-      same(this.display.hover, this.lastHand) &&
-      performance.now() - this.pointed < 720 &&
-      this.display.hits.some((o) => same(this.lastHand, o))
-    )
-      return this.select(this.lastHand)
-    return false
+    const hit = this.handTarget
+    return !!hit && this.select(hit)
   }
   select(item: Selection) {
     if (!this.data || !this.complete || !this.j.select({ kind: item.kind, index: item.index })) return false
@@ -243,6 +248,7 @@ export class Experience {
       item = j.selected,
       film = j.phase === 'film',
       photo = item?.kind === 'photo'
+    this.ui.preview.readingCard(j.phase === 'opening' || j.phase === 'read' || j.phase === 'closing')
     this.root.hidden = !item && !film
     this.root.classList.toggle('film', film)
     this.ui.group.inert = j.blocked
@@ -262,8 +268,15 @@ export class Experience {
         '   /   ' +
         String(this.data!.photos.length).padStart(2, '0')
       : ''
-    this.text.textContent = !photo && j.phase === 'inspect' ? '轻触礼盒，打开惊喜' : ''
+    this.giftPrompt()
     this.text.hidden = !this.text.textContent
+  }
+  giftPrompt(waiting = false) {
+    const inspect = this.j.phase === 'inspect' && this.j.selected?.kind === 'gift'
+    const copy = !inspect ? '' : !this.ui.handsOn ? '轻触礼盒，打开惊喜'
+      : waiting ? '先松开拇指和食指' : '再捏一次，打开礼盒'
+    if (this.text.textContent !== copy) this.text.textContent = copy
+    this.text.classList.toggle('gesture', this.ui.handsOn && inspect)
   }
   edit() {
     if (this.busy) return
@@ -415,7 +428,7 @@ export class Experience {
       old = j.phase,
       before = j.cinema
     if (this.replayTime > 0 && (this.replayTime -= dt) <= 0) this.badge.hidden = true
-    if (this.display.hover && performance.now() - this.hoverTime > (this.lastHand ? 670 : 3800))
+    if (this.display.hover && performance.now() - this.hoverTime > (this.lastHand ? lockMs : 3800))
       this.unhover()
     if (this.busy || this.display.hover) this.player.idle = 0
     j.step(dt)
