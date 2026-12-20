@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { GestureGuide } from './gesture-guide'
 import type { Hand } from '../gestures/recognition'
 
@@ -18,7 +19,7 @@ export class HandPreview {
   constructor() {
     this.panel.id = 'hand-preview'
     this.panel.hidden = true
-    this.panel.setAttribute('aria-label', '手势识别')
+    this.panel.setAttribute('aria-label', tr('手势识别'))
     const frame = document.createElement('div')
     frame.id = 'hand-mirror'
     frame.setAttribute('aria-hidden', 'true')
@@ -44,6 +45,11 @@ export class HandPreview {
     this.panel.append(frame, bar, this.guide.element)
     document.body.append(this.panel)
   }
+  refresh() {
+    this.panel.setAttribute('aria-label', tr('手势识别'))
+    this.collapse(this.compact)
+    this.guide.refresh()
+  }
   readingCard(reading: boolean) {
     // Leave the status pill available above the card on small screens.
     if (reading && !this.compact && matchMedia('(max-width: 600px), (max-height: 510px)').matches) {
@@ -58,7 +64,7 @@ export class HandPreview {
     this.compact = compact
     this.guide.setActive(!compact && !this.panel.hidden)
     this.panel.classList.toggle('compact', compact)
-    const hint = compact ? '展开自拍预览' : '收起自拍预览，手势仍开启'
+    const hint = compact ? tr('展开自拍预览') : tr('收起自拍预览，手势仍开启')
     this.toggle.setAttribute('aria-expanded', String(!compact))
     this.toggle.setAttribute('aria-label', hint)
     this.toggle.title = hint
@@ -75,7 +81,7 @@ export class HandPreview {
     this.guide.setActive(on && !this.compact)
     if (on) {
       this.resize()
-      this.status('请将手移入画面')
+      this.status(tr('请将手移入画面'))
     } else {
       this.ctx?.clearRect(0, 0, this.overlay.width, this.overlay.height)
       this.label.textContent = ''

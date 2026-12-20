@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import {
   assets,
   attach,
@@ -45,7 +46,7 @@ export async function archive(s: Settings): Promise<Blob> {
       const name = publicPath(path)
       const res = await fetch(path, { mode: 'same-origin', redirect: 'error' })
       if (!res.ok || res.headers.get('content-type')?.includes('text/html'))
-        throw Error('素材加载失败，请检查 ' + name)
+        throw Error(tr('素材加载失败，请检查 ') + name)
       filemap.set(path, {
         key: 'media/' + ref() + '.' + name.split('.').pop()!.toLowerCase(),
         blob: await res.blob(),
@@ -59,7 +60,7 @@ export async function archive(s: Settings): Promise<Blob> {
     Array.from(entries.values()).reduce((n, f) => n + f.size + 256, 0) > 0xffffffff ||
     entries.size >= 65535
   )
-    throw Error('本次素材超出标准 ZIP 容量，请分批备份')
+    throw Error(tr('本次素材超出标准 ZIP 容量，请分批备份'))
   const parts: Blob[] = []
   const stream = new Zip((e, chunk) => {
     if (e) throw e
@@ -91,7 +92,7 @@ export async function unpack(file: File, current: Settings): Promise<Settings> {
         seen.has(name) ||
         (name !== manifest && (!/^media\/[0-9a-f]{24}\.[a-z0-9]+$/.test(name) || !mime(name)))
       )
-        throw Error('请使用此编辑器导出的原始 ZIP 包')
+        throw Error(tr('请使用此编辑器导出的原始 ZIP 包'))
       seen.add(name)
       const chunks: Blob[] = []
       entry.ondata = (e, bytes, done) => {
@@ -103,7 +104,7 @@ export async function unpack(file: File, current: Settings): Promise<Settings> {
           media.set(name, {
             key: name,
             blob: new Blob(chunks, { type: mime(name) }),
-            name: '本地素材.' + name.split('.').pop(),
+            name: tr('本地素材.') + name.split('.').pop(),
           })
       }
       entry.start()
@@ -113,7 +114,7 @@ export async function unpack(file: File, current: Settings): Promise<Settings> {
         new Uint8Array(await file.slice(offset, offset + chunk).arrayBuffer()),
         offset + chunk >= file.size,
       )
-    if (!config || media.size + 1 !== seen.size) throw Error('缺少素材或配置，请选择完整备份')
+    if (!config || media.size + 1 !== seen.size) throw Error(tr('缺少素材或配置，请选择完整备份'))
     json = config
   } else {
     for (const url of paths(current)) {
@@ -121,12 +122,12 @@ export async function unpack(file: File, current: Settings): Promise<Settings> {
       if (asset) media.set(asset.key, asset)
     }
   }
-  if (json.size > 16 * chunk) throw Error('配置文件过大')
+  if (json.size > 16 * chunk) throw Error(tr('配置文件过大'))
   let raw
   try {
     raw = JSON.parse(await json.text())
   } catch {
-    throw Error('配置内容无法解析')
+    throw Error(tr('配置内容无法解析'))
   }
   return { ...parse(raw, media), opened: [] }
 }
@@ -140,7 +141,7 @@ export async function photoFile(file: File) {
     await image.decode()
   } catch {
     releaseUrl(src)
-    throw Error('无法读取照片，请试用 JPEG、PNG 或 WebP')
+    throw Error(tr('无法读取照片，请试用 JPEG、PNG 或 WebP'))
   }
   const width = image.naturalWidth,
     height = image.naturalHeight

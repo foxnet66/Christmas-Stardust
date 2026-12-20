@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { gsap } from 'gsap'
 import type { GestureContext } from '../gestures/recognition'
 
@@ -49,11 +50,11 @@ export class GestureGuide {
     this.toggle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>'
     this.toggle.onclick = () => this.show(this.element.hidden)
     this.demo.className = 'guide-demo'
-    this.demo.setAttribute('aria-label','手势示范')
+    this.demo.setAttribute('aria-label',tr('手势示范'))
     const arrow = (dir: number) => {
       const button = document.createElement('button')
       button.type = 'button'
-      button.setAttribute('aria-label', dir < 0 ? '上一个手势' : '下一个手势')
+      button.setAttribute('aria-label', dir < 0 ? tr('上一个手势') : tr('下一个手势'))
       button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(dir<0?'M15 6 9 12 15 18':'M9 6 15 12 9 18')+'"/></svg>'
       button.onclick = () => this.move(dir, true)
       return button
@@ -61,9 +62,15 @@ export class GestureGuide {
     this.element.append(arrow(-1), this.demo, arrow(1))
     this.show(true)
   }
+  refresh() {
+    this.demo.setAttribute('aria-label',tr('手势示范'))
+    this.element.firstElementChild?.setAttribute('aria-label',tr('上一个手势'))
+    this.element.lastElementChild?.setAttribute('aria-label',tr('下一个手势'))
+    this.show(!this.element.hidden)
+  }
   private show(show: boolean) {
     this.element.hidden = !show
-    const title = show ? '收起手势示范' : '展开手势示范'
+    const title = show ? tr('收起手势示范') : tr('展开手势示范')
     this.toggle.title = title
     this.toggle.setAttribute('aria-label', title)
     this.toggle.setAttribute('aria-expanded', String(show))
@@ -99,7 +106,7 @@ export class GestureGuide {
       const x = 78+Math.cos(i*Math.PI/6)*69, y = 28+Math.sin(i*Math.PI/6)*25
       return '<circle cx="'+x+'" cy="'+y+'" r="1.5" stroke="none" fill="#ffe9a3"/>'
     }).join('') : ''
-    this.demo.innerHTML = '<svg viewBox="0 0 156 56" aria-hidden="true"><g class="dust">'+dust+'</g>'+art+'</svg><strong>'+title+'</strong><small>'+caption+'</small>'
+    this.demo.innerHTML = '<svg viewBox="0 0 156 56" aria-hidden="true"><g class="dust">'+dust+'</g>'+art+'</svg><strong>'+tr(title)+'</strong><small>'+tr(caption)+'</small>'
     const hands = this.demo.querySelectorAll('.palm')
     const reduced = this.reduce.matches
     if (reduced) {

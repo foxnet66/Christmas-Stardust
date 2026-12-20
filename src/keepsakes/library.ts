@@ -1,3 +1,5 @@
+import { mini } from '../i18n'
+import { tr } from '../i18n'
 import * as T from 'three'
 import type { Photo } from '../studio'
 export type Plate = { texture: T.Texture; aspect: number }
@@ -11,7 +13,12 @@ async function decode(src: string, limit: number) {
   const image = new Image()
   image.decoding = 'async'
   image.src = src
-  await image.decode()
+  if (image.decode) await image.decode()
+  else if (!image.complete) await new Promise<void>((resolve,reject)=>{
+    image.onload=()=>resolve()
+    image.onerror=reject
+  })
+  if (!image.naturalWidth) throw Error(tr('照片无法加载，可更换或删除'))
   const scale = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight))
   const c = surface(
     Math.max(1, Math.round(image.naturalWidth * scale)),
@@ -40,7 +47,7 @@ export class Album {
     const token = ++this.ticket
     const limit = Math.max(
       144,
-      Math.min(768, Math.round(Math.sqrt(4200000 / Math.max(1, this.photos.length)))),
+      Math.min(mini ? 480 : 768, Math.round(Math.sqrt((mini ? 1800000 : 4200000) / Math.max(1, this.photos.length)))),
     )
     let failed = 0,
       k = 0
@@ -60,7 +67,7 @@ export class Album {
           ctx.font = '23px serif'
           ctx.textAlign = 'center'
           ctx.fillStyle = '#f7deaa'
-          ctx.fillText('照片读取失败', 240, 180)
+          ctx.fillText(tr('照片读取失败'), 240, 180)
         }
         if (token !== this.ticket) return
         const texture = new T.CanvasTexture(c)
@@ -71,7 +78,7 @@ export class Album {
       }
     }
     await Promise.all([work(), work()])
-    if (failed && token === this.ticket) this.notice(failed + ' 张照片无法解码，可在设置中替换')
+    if (failed && token === this.ticket) this.notice(tr('有 {n} 张照片无法解码，可在设置中替换', failed))
   }
   focus(i: number) {
     if (this.close === i) return
@@ -85,7 +92,7 @@ export class Album {
     }
     if (i < 0 || !this.plates[i]) return
     const token = this.ticket
-    void decode(this.photos[i].src, 2048)
+    void decode(this.photos[i].src, mini ? 1024 : 2048)
       .then((image) => {
         if (this.close !== i || token !== this.ticket || this.full) return
         this.full = this.plates[i].texture

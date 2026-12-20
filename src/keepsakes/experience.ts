@@ -1,3 +1,4 @@
+import { tr, onLanguage } from '../i18n'
 import { loadSettings, markOpened, openEditor, releaseSettings, type Settings } from '../studio'
 import type { Player } from '../core/player'
 import type { Controls } from '../ui/controls'
@@ -41,7 +42,9 @@ export class Experience {
   constructor(
     private canvas: HTMLCanvasElement,
     private player: Player,
-    private ui: Controls,
+    private ui: Pick<Controls, 'group' | 'toast' | 'handsOn' | 'morph'> & {
+      preview: { readingCard(on: boolean): void }
+    },
     private sound: Sound,
     private interrupt: () => void,
   ) {
@@ -55,7 +58,9 @@ export class Experience {
     this.text.setAttribute('aria-live', 'polite')
     this.counter.className = 'ex-count'
     this.badge.id = 'star-replay'
-    this.badge.textContent = '✧　重播祝福'
+    onLanguage(() => {
+      this.badge.textContent = tr('✧　重播祝福')
+    }, signal)
     this.badge.hidden = true
     this.badge.onclick = () => this.play()
     root.append(this.shield, this.text, this.counter)
@@ -63,10 +68,12 @@ export class Experience {
     const make = (id: string, label: string, icon: string, action: () => void) => {
       const b = document.createElement('button')
       b.className = 'ex-' + id
-      b.setAttribute('aria-label', label)
-      b.title = label
       if (icon) b.innerHTML = glyph(icon)
-      else b.textContent = label
+      onLanguage(() => {
+        b.title = tr(label)
+        b.setAttribute('aria-label', b.title)
+        if (!icon) b.textContent = b.title
+      }, signal)
       b.onclick = action
       root.append(b)
       this.buttons[id] = b
@@ -81,7 +88,13 @@ export class Experience {
     this.bindManualGuard(signal)
     this.bindShield()
     window.addEventListener('keydown', this.key, { signal, capture: true })
-    canvas.addEventListener('pointerleave', () => { if (!this.lastHand) this.unhover() }, { signal })
+    canvas.addEventListener(
+      'pointerleave',
+      () => {
+        if (!this.lastHand) this.unhover()
+      },
+      { signal },
+    )
     canvas.addEventListener('pointerdown', () => this.unhover(), { signal })
     document.addEventListener('stardust:media', (e) => sound.duck((e as CustomEvent<boolean>).detail), {
       signal,
@@ -129,19 +142,31 @@ export class Experience {
     const release = (e: PointerEvent) => {
       if (this.manualPointers.delete(e.pointerId)) pause()
     }
-    window.addEventListener('pointerdown', (e) => {
-      // Switching the guide or preview never takes control of the scene.
-      if (e.button !== 0 || (e.target instanceof Element && e.target.closest('#hand-preview, #hand-switch'))) return
-      this.manualPointers.add(e.pointerId)
-      pause()
-    }, options)
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        // Switching the guide or preview never takes control of the scene.
+        if (
+          e.button !== 0 ||
+          (e.target instanceof Element && e.target.closest('#hand-preview, #hand-switch'))
+        )
+          return
+        this.manualPointers.add(e.pointerId)
+        pause()
+      },
+      options,
+    )
     window.addEventListener('pointerup', release, options)
     window.addEventListener('pointercancel', release, options)
     window.addEventListener('wheel', pause, options)
-    window.addEventListener('blur', () => {
-      this.manualPointers.clear()
-      pause()
-    }, options)
+    window.addEventListener(
+      'blur',
+      () => {
+        this.manualPointers.clear()
+        pause()
+      },
+      options,
+    )
   }
   get context() {
     return this.player.held || this.manualPointers.size || performance.now() < this.blockedTime
@@ -166,7 +191,7 @@ export class Experience {
   }
   get handTarget() {
     if (!this.lastHand || this.context !== 'tree' || performance.now() - this.hoverTime > lockMs) return
-    return this.display.hits.find(hit => same(this.lastHand, hit))
+    return this.display.hits.find((hit) => same(this.lastHand, hit))
   }
   holdTarget() {
     if (this.handTarget) this.hoverTime = performance.now()
@@ -179,9 +204,7 @@ export class Experience {
     const now = performance.now()
     // A small mouse movement must not steal focus as the hand starts pinching.
     if (!hand && this.handTarget) return
-    const item = hand
-      ? pickTarget(this.display.hits, x, y, this.handTarget)
-      : this.display.hit(x, y, 3)
+    const item = hand ? pickTarget(this.display.hits, x, y, this.handTarget) : this.display.hit(x, y, 3)
     this.lastHand = hand ? item : undefined
     this.display.hover = item
     this.hoverTime = now
@@ -273,15 +296,44 @@ export class Experience {
   }
   giftPrompt(waiting = false) {
     const inspect = this.j.phase === 'inspect' && this.j.selected?.kind === 'gift'
-    const copy = !inspect ? '' : !this.ui.handsOn ? '轻触礼盒，打开惊喜'
-      : waiting ? '先松开拇指和食指' : '再捏一次，打开礼盒'
+    const copy = !inspect
+      ? ''
+      : !this.ui.handsOn
+        ? tr('轻触礼盒，打开惊喜')
+        : waiting
+          ? tr('先松开拇指和食指')
+          : tr('再捏一次，打开礼盒')
     if (this.text.textContent !== copy) this.text.textContent = copy
     this.text.classList.toggle('gesture', this.ui.handsOn && inspect)
   }
+  receiving = false
+  sender?: (s: Settings, done: () => void) => Promise<void>
+  send() {
+    if (this.busy || this.receiving || !this.sender) return
+    if (!this.data || !this.complete) {
+      this.ui.toast(tr('正在载入相册，请稍候'))
+      return
+    }
+    this.lock()
+    this.j.phase = 'editor'
+    this.sync()
+    this.sound.pause(true)
+    const finish = () => {
+      if (this.disposed) return
+      this.j.phase = 'tree'
+      this.sync()
+      if (!document.hidden) this.sound.pause(false)
+    }
+    void this.sender(this.data, finish).catch(() => {
+      finish()
+      this.ui.toast(tr('操作未完成，请重试'))
+    })
+  }
   edit() {
+    if (this.receiving) return
     if (this.busy) return
     if (!this.complete || !this.data) {
-      this.ui.toast('正在载入相册，请稍候')
+      this.ui.toast(tr('正在载入相册，请稍候'))
       return
     }
     this.lock()
@@ -293,13 +345,17 @@ export class Experience {
         this.sync()
       },
       toast: this.ui.toast,
-      preview: (s, film) => {
+      preview: (s, film, send) => {
         this.complete = false
-        void this.load(s, film).catch(() => {
-          this.j.phase = 'tree'
-          this.ui.toast('素材载入失败，请刷新后重试')
-          this.sync()
-        })
+        void this.load(s, film)
+          .then(() => {
+            if (send) this.send()
+          })
+          .catch(() => {
+            this.j.phase = 'tree'
+            this.ui.toast(tr('素材载入失败，请刷新后重试'))
+            this.sync()
+          })
       },
     })
   }
@@ -337,7 +393,16 @@ export class Experience {
     this.player.idle = 0
   }
   private key = (e: KeyboardEvent) => {
-    if (e.metaKey || e.altKey || e.ctrlKey || e.repeat || e.isComposing || this.j.phase === 'editor') return
+    if (
+      e.target instanceof HTMLSelectElement ||
+      e.metaKey ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.repeat ||
+      e.isComposing ||
+      this.j.phase === 'editor'
+    )
+      return
     if (e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space')) return
     if (e.target instanceof HTMLMediaElement && e.code !== 'Escape') return
     if (!this.busy) {
@@ -441,7 +506,7 @@ export class Experience {
       const i = j.selected!.index
       if (!this.data!.opened.includes(i)) {
         this.data!.opened.push(i)
-        void markOpened(i)
+        if (!this.receiving) void markOpened(i)
         this.queued = this.data!.opened.length === 5
       }
       this.sound.cue('chord')

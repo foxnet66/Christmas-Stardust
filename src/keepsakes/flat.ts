@@ -1,3 +1,5 @@
+import { mini } from '../i18n'
+import { locale } from '../i18n'
 // Projected ornaments for browsers without WebGL2. The same world positions,
 // click tests, timing, crop metadata and greeting are used in both renderers.
 import type { Texture, CanvasTexture } from 'three'
@@ -434,7 +436,7 @@ export class Flat {
   begin(w: number, h: number, _focus: number, _dim: number) {
     this.w = w
     this.h = h
-    const scale = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2600000 / (w * h)))
+    const scale = Math.min(devicePixelRatio || 1, mini ? 1.25 : 2, Math.sqrt((mini ? 920000 : 2600000) / (w * h)))
     const a = Math.round(scale * w),
       b = Math.round(scale * h)
     if (this.canvas.width !== a || this.canvas.height !== b) {
@@ -601,7 +603,7 @@ export class Flat {
         } else c.fillRect(x * side, y * side, size, size)
       }
       if (t >= 6.1 && t <= 10.27) {
-        const key = JSON.stringify([data.name, data.blessing])
+        const key = JSON.stringify([locale, data.name, data.blessing])
         if (this.source !== key || !this.title) {
           this.source = key
           this.title?.dispose()

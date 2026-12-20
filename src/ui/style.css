@@ -382,3 +382,49 @@ button:active svg {
   #hand-guide:not([hidden]) { padding:4px 0 7px; }
   body:has(#exhibit:not([hidden])) #hand-mirror { max-width:calc(12vh * var(--camera-aspect)); }
 }
+
+.language {
+  color: #f1d6a0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 39px;
+  position: relative;
+  border-radius: 50%;
+}
+.language:hover,.language:focus-within { background: #efce8b22; color:#fff2d6 }
+.language select { position:absolute; opacity:0; top:0; left:0; width:100%; height:100%; cursor:pointer; font-size:16px }
+@media (pointer:coarse) { .language { width:42px } }
+@media (max-width:360px) {
+  #controls { left: 3%; right: 3%; justify-content: space-evenly; }
+  #controls > * { flex: 1; min-width:0; max-width:42px }
+}
+#hand-guide .guide-demo { white-space: normal; overflow-wrap:anywhere }
+#hand-state { text-overflow:ellipsis; overflow:hidden }
+#controls button[hidden]{display:none}
+#controls #send{color:#ffe3a8;background:#dea35622}
+#make-tree{position:fixed;z-index:5;top:calc(15px + env(safe-area-inset-top));right:15px;padding:10px 14px;color:#ffde97;background:#071024b0;border:1px solid #dfb77055;border-radius:24px;font-size:13px;text-decoration:none}
+#controls.concealed ~ #make-tree{display:none}
+#gift-error{position:fixed;top:38%;left:10%;width:80%;padding:22px;border-radius:20px;background:#070d1de8;text-align:center;color:#fff0d1}
+@media(max-width:410px){
+ #controls {left: 2%;right:2%;justify-content:space-evenly;gap:0}
+ #controls > * { flex:1;min-width:0;max-width:44px }
+}
+#controls #send::after {
+  content:attr(aria-label);
+  position:absolute;
+  pointer-events:none;
+  bottom:calc(100% + 10px);
+  right:-12px;
+  color:#ffe4b1;
+  padding:5px 10px;
+  font:12px/1.3 Arial,"PingFang SC",sans-serif;
+  white-space:nowrap;
+  background:#081124ed;
+  border-radius:16px;
+  border:1px solid #e9c58247;
+  opacity:0;
+  transition:opacity .24s;
+}
+#controls:not(.dim) #send::after,#controls #send:hover::after,#controls #send:focus-visible::after{opacity:1}
+body:has(#notice.live) #controls #send::after{opacity:0}

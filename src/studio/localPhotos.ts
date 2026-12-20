@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { paths, transact, type Media, type Settings } from './store'
 
 type Saved = { data: Settings; blobs: Map<string, Media> }
@@ -7,7 +8,7 @@ type Plan = { keys: Set<string>; snapshot: string; count: number }
 // possible match to its bundled original, never send image data anywhere.
 async function sampleCopy(file: Blob, src: string) {
   const res = await fetch(new URL('photos/' + src, document.baseURI), { mode: 'same-origin', redirect: 'error' })
-  if (!res.ok || res.headers.get('content-type')?.includes('text/html')) throw Error('无法核对示例照片')
+  if (!res.ok || res.headers.get('content-type')?.includes('text/html')) throw Error(tr('无法核对示例照片'))
   const original = new Uint8Array(await res.arrayBuffer())
   if (original.length !== file.size) return false
   const local = new Uint8Array(await file.arrayBuffer())
@@ -16,7 +17,7 @@ async function sampleCopy(file: Blob, src: string) {
 
 async function bundledPhotos(): Promise<{ id: string; src: string }[]> {
   const res = await fetch(new URL('photos/photos.json', document.baseURI), { mode: 'same-origin', redirect: 'error' })
-  if (!res.ok) throw Error('无法读取示例相册')
+  if (!res.ok) throw Error(tr('无法读取示例相册'))
   const config = await res.json()
   return Array.isArray(config) ? config : config.photos
 }
@@ -38,7 +39,7 @@ export async function planRemoval(saved?: Saved, catalog = bundledPhotos, matche
 }
 
 export function withoutImports(saved: Saved, plan: Plan): Saved {
-  if (JSON.stringify(saved.data.photos) !== plan.snapshot) throw Error('相册已变更')
+  if (JSON.stringify(saved.data.photos) !== plan.snapshot) throw Error(tr('相册已变更'))
   const photos = saved.data.photos.filter(p => !plan.keys.has(p.src))
   const data = { ...saved.data, photos }
   const keep = new Set(paths(data))

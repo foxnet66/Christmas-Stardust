@@ -1,0 +1,81 @@
+:root { --top:64px; --bottom:18px; --edge:12px; --pad:16px }
+@supports (padding:env(safe-area-inset-top)) {
+  :root { --top:calc(56px + env(safe-area-inset-top)); --bottom:calc(12px + env(safe-area-inset-bottom)) }
+}
+html,body { padding:0; margin:0; background:#020510; color:#ffeac1 }
+body [hidden],#controls[hidden] { display:none!important }
+#boot,#album,.cs-cards,#exhibit,.ex-touch { top:0;left:0;right:0;bottom:0 }
+body > canvas:not(#stage) { top:0;left:0 }
+#boot {
+  z-index:15; position:fixed; display:flex; flex-direction:column; justify-content:center; align-items:center;
+  background:radial-gradient(ellipse at 50% 47%,#192440,#070d1d 49%,#020510);
+  color:#e9c582; text-align:center
+}
+#boot b { font:52px Georgia; color:#fff2d6; text-shadow:0 0 16px #ffe8a3,0 0 46px #dd924e; animation:shimmer 1.8s ease-in-out infinite alternate }
+#boot h1 { font:24px Georgia,serif; letter-spacing:.22em; padding-left:.22em; margin:22px 0 9px }
+#boot small { font:11px Georgia,serif; letter-spacing:.18em }
+#boot p { margin:44px 0 10px; font-size:13px; color:#ffefd0 }
+@keyframes shimmer { to { transform:rotate(20deg) scale(.83); opacity:.6 } }
+#controls {
+  right:auto; left:50%; transform:translateX(-50%); bottom:var(--bottom); gap:0;
+  justify-content:space-around; width:87%; max-width:312px; min-height:50px; align-items:center
+}
+#controls button,#controls .language { height:42px; width:15%; display:flex; justify-content:center; align-items:center }
+#controls.dim { opacity:.55 }
+#notice {
+  bottom:calc(var(--bottom) + 62px); right:auto; left:50%; width:87%; max-width:392px;
+  padding:9px 8px; text-align:center; transform:translateX(-50%); font-size:12px; letter-spacing:.02em
+}
+#exhibit .ex-close,#exhibit .ex-skip,#exhibit .ex-again,#exhibit .ex-count { top:var(--top) }
+#exhibit .ex-close,#exhibit .ex-skip { right:14px }
+#exhibit .ex-again,#exhibit .ex-prev { left:var(--edge) }
+#exhibit .ex-next { right:5px }
+#exhibit .ex-note { white-space:normal; width:90%; font-size:14px; letter-spacing:.05em }
+#star-replay { bottom:calc(var(--bottom) + 65px) }
+.ex-play { bottom:var(--bottom) }
+#album {
+  position:fixed; z-index:21; background:linear-gradient(145deg,#16213afd,#060a17fc);
+  padding:var(--top) 16px var(--bottom) var(--edge);display:flex; flex-direction:column;
+  color:#fff1d5; font-size:14px; letter-spacing:.02em
+}
+#album header,#album section { display:flex; align-items:center; justify-content:space-between; flex-shrink:0 }
+#album>div { max-width:570px; width:100%; margin:0 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:0 10px 22px }
+#album small { display:block; text-align:center; color:#d0c9bd; padding:6px 0 12px; line-height:1.45 }
+#album button,#album .add { width:auto; border:1px solid #bfa36460; border-radius:14px; padding:0 13px; font-size:14px; color:#ffe6bc; display:flex; align-items:center; justify-content:center }
+#album header button:last-child { color:#181529; background:#eed19c }
+#album label { display:block; margin:12px 0; font-size:13px; line-height:1.6 }
+#album input,#album textarea,#album select { width:100%; background:#070c19; border:1px solid #ffe7bc36; border-radius:10px; font:16px/1.5 Arial,"PingFang SC",sans-serif; color:#fffaef; padding:8px 10px; margin-top:5px; user-select:text; -webkit-user-select:text }
+#album select {width:68%;margin:0}
+#album textarea { height:88px }
+#album h3 { font:18px Georgia,serif; color:#ecc582; margin-top:24px }
+#album .add { position:relative; padding:10px; background:#ffe9ad0c;overflow:hidden }
+#album .add input { opacity:0; position:absolute; left:0; top:0; height:100%; margin:0 }
+#album .prints { display:flex; overflow-x:auto; padding:4px }
+#album .prints button { flex:0 0 62px; height:64px; overflow:hidden; margin-right:7px; padding:3px }
+#album img { width:54px; height:54px; border-radius:10px; object-fit:cover }
+#album button[aria-pressed=true] { border-color:#ffe9a3; background:#e9c58252 }
+@supports not (height:1dvh) {
+  .cs-cards .cs-photo-copy { width:86vw; max-width:620px; max-height:25% }
+  .cs-cards .cs-paper { --paper-wrap:9px; --paper-pad:18px; top:0;left:0;right:0;bottom:20%;width:86vw;max-width:496px;height:57vh;max-height:536px;padding:20px 26px }
+  .cs-cards .cs-paper::before { top:9px;left:9px;right:9px;bottom:9px }
+  .cs-cards .cs-paper::after { top:13px;left:13px;right:13px;bottom:13px }
+  .cs-cards .cs-vignette { height:28%; max-height:144px }
+  .cs-cards .cs-photo-title,.cs-cards .cs-dedication { font-size:21px }
+  .cs-cards .cs-photo-meta,.cs-cards .cs-type { font-size:12px }
+  .cs-cards .cs-photo-note,.cs-cards .cs-message { font-size:15px }
+}
+body #controls.dim:not(:focus-within):not(:hover) { opacity:.56 }
+#album ~ #notice,body:has(#album) #notice { display:none }
+/* Leave the whole 44px close target outside the scrollable paper. */
+@media (max-width:650px) {
+  .cs-cards .cs-paper {
+    top:calc(var(--top) + 51px); bottom:24%; height:auto; max-height:536px;
+  }
+}
+@media (max-width:650px) and (max-height:500px) {
+  .cs-cards .cs-paper { width:69vw; top:12%; bottom:18% }
+}
+#album header strong { display:none }
+#album header button {flex:1;margin:2px 3px;padding:0 5px;font-size:13px}
+#album header button:last-child {flex:1.4}
+#controls #send {background:#dea35622;color:#ffe4b2}

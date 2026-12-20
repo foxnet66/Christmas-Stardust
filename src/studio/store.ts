@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 export type Photo = {
   id: string
   src: string
@@ -51,7 +52,7 @@ export function mime(path: string) {
   const ext = path.toLowerCase().split('.').pop()!
   return Object.hasOwn(mediaTypes, ext) ? mediaTypes[ext] : ''
 }
-const root = () => new URL(import.meta.env.BASE_URL, document.baseURI)
+const root = () => new URL(import.meta.env?.BASE_URL ?? './', document.baseURI)
 export function publicPath(path: string) {
   const base = root()
   const url = new URL(path, base)
@@ -63,10 +64,10 @@ export function publicPath(path: string) {
     url.hash ||
     !url.pathname.startsWith(base.pathname)
   )
-    throw Error('仅支持本站素材')
+    throw Error(tr('仅支持本站素材'))
   const local = decodeURIComponent(url.pathname.substring(base.pathname.length))
   if (!/^(photos|gifts)\//.test(local) || /[\\%?#]|(^|\/)\.\.?(\/|$)/.test(local) || !mime(local))
-    throw Error('请检查素材路径')
+    throw Error(tr('请检查素材路径'))
   return local
 }
 export function filename(path: string) {
@@ -85,7 +86,7 @@ export function attach(blob: Blob, name: string, key?: string) {
   const ext =
     Object.entries(mediaTypes).find((e) => e[1] === type)?.[0] ||
     (mime(name) ? name.split('.').pop()?.toLowerCase() : null)
-  if (!ext || !blob.size || type === 'image/svg+xml') throw Error('无法使用这个文件格式')
+  if (!ext || !blob.size || type === 'image/svg+xml') throw Error(tr('无法使用这个文件格式'))
   const source = URL.createObjectURL(
     blob.type === mediaTypes[ext] ? blob : blob.slice(0, blob.size, mediaTypes[ext]),
   )
@@ -129,7 +130,7 @@ function connect() {
       resolve(db.result)
     }
     db.onerror = () => reject(db.error || Error('IndexedDB unavailable'))
-    db.onblocked = () => reject(Error('数据库暂时被占用'))
+    db.onblocked = () => reject(Error(tr('数据库暂时被占用')))
   }))
 }
 export async function transact(write: boolean, op: (store: IDBObjectStore) => void) {
@@ -137,7 +138,7 @@ export async function transact(write: boolean, op: (store: IDBObjectStore) => vo
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction('studio', write ? 'readwrite' : 'readonly')
     tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(tx.error || Error('写入中断'))
+    tx.onabort = () => reject(tx.error || Error(tr('写入中断')))
     try {
       op(tx.objectStore('studio'))
     } catch (e) {
@@ -187,22 +188,22 @@ const fraction = (v: unknown, d: number) => (typeof v === 'number' && v >= 0 && 
 export function parse(raw: unknown, blobs: Map<string, Media> = new Map(), trustedPublic = false): Settings {
   const base = object(raw)
   if (!Array.isArray(base.photos) || !Array.isArray(base.gifts) || base.gifts.length !== 5)
-    throw Error('需要照片数组和五份礼物')
+    throw Error(tr('需要照片数组和五份礼物'))
   const cache = new Map<string, string>()
   const ids = new Set<string>()
   const path = (v: unknown, kind: 'image' | 'video' | 'audio') => {
     let key = str(v, 1024)
-    if (!key) throw Error('缺少素材文件')
-    if (!mime(key).startsWith(kind + '/')) throw Error('素材类型与用途不符')
+    if (!key) throw Error(tr('缺少素材文件'))
+    if (!mime(key).startsWith(kind + '/')) throw Error(tr('素材类型与用途不符'))
     if (trustedPublic && !key.startsWith('photos/') && !key.startsWith('gifts/'))
       key = (kind === 'image' ? 'photos/' : 'gifts/') + key.replace(/^\.\//, '')
     if (key.startsWith('media/')) {
       const media = blobs.get(key)
-      if (!media) throw Error('未找到本地素材，请导入完整素材包')
+      if (!media) throw Error(tr('未找到本地素材，请导入完整素材包'))
       if (!cache.has(key)) cache.set(key, attach(media.blob, media.name, key))
       return cache.get(key)!
     }
-    if (!/^(photos|gifts)\//.test(key)) throw Error('请使用本站的素材文件')
+    if (!/^(photos|gifts)\//.test(key)) throw Error(tr('请使用本站的素材文件'))
     return new URL(publicPath(key), root()).href
   }
   try {
@@ -234,7 +235,7 @@ export function parse(raw: unknown, blobs: Map<string, Media> = new Map(), trust
     const gifts: Gift[] = base.gifts.map((item: unknown) => {
       const g = object(item)
       const type = g.type as Gift['type']
-      if (!giftTypes.includes(type)) throw Error('无法识别礼物类型')
+      if (!giftTypes.includes(type)) throw Error(tr('无法识别礼物类型'))
       const src = (type === 'audio' || type === 'video') && g.src ? path(g.src, type) : ''
       return { type, title: str(g.title, 120), text: str(g.text, 100000), src }
     })
@@ -286,10 +287,12 @@ export async function defaults(): Promise<Settings> {
       {
         ...common,
         music: '',
-        gifts: ['奶茶兑换券', '烛光晚餐', '两人的旅行', '电影之夜', '一封信'].map((title, i) => ({
-          title,
-          type: giftTypes[i],
-        })),
+        gifts: [tr('奶茶兑换券'), tr('烛光晚餐'), tr('两人的旅行'), tr('电影之夜'), tr('一封信')].map(
+          (title, i) => ({
+            title,
+            type: giftTypes[i],
+          }),
+        ),
       },
       new Map(),
       true,

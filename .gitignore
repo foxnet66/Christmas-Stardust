@@ -4,3 +4,7 @@ dist/
 .DS_Store
 *.log
 qa-output/
+
+dist-xhs/
+Christmas-Stardust_*.zip
+.codex/

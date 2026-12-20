@@ -419,3 +419,7 @@
     height: 25%;
   }
 }
+.cs-cards .cs-dedication,.cs-cards .cs-photo-title,.cs-cards .cs-message { overflow-wrap:anywhere }
+html:lang(fr) .cs-cards .cs-message,html:lang(en) .cs-cards .cs-message,html:lang(es) .cs-cards .cs-message {
+  letter-spacing:normal; font-family: Georgia,'Times New Roman',serif;
+}

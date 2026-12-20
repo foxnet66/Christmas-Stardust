@@ -1,3 +1,4 @@
+import { mini } from '../i18n'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Shared } from '../core/uniforms'
@@ -12,7 +13,7 @@ import { lightCloud } from '../particles/lights'
 
 type Surface = (u: number, v: number) => T.Vector3
 const knotY = 2.975
-function sheet(f: Surface, cols = 72, rows = 26) {
+function sheet(f: Surface, cols = mini ? 44 : 72, rows = mini ? 16 : 26) {
   const geo = new T.BufferGeometry()
   const p: number[] = [],
     t: number[] = [],
@@ -150,7 +151,7 @@ export class Finery {
         }
       }
     }
-    const orb = new T.SphereGeometry(1, 28, 18)
+    const orb = new T.SphereGeometry(1, mini ? 18 : 28, mini ? 12 : 18)
     orb.setAttribute('flavor', new T.InstancedBufferAttribute(new Float32Array(materials), 1))
     this.glass = new T.InstancedMesh(orb, jewels, transforms.length)
     this.caps = new T.InstancedMesh(

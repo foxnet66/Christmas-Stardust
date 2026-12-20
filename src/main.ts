@@ -1,3 +1,6 @@
+import { say } from './send/copy'
+import { locale, onLanguage } from './i18n'
+import { tr } from './i18n'
 import { Experience } from './keepsakes/experience'
 import { Controls } from './ui/controls'
 import { Sound } from './audio/score'
@@ -35,6 +38,7 @@ async function start() {
   const ui = new Controls(async (action) => {
     player.idle = 0
     if (ex.busy && action !== 'screen' && action !== 'music' && action !== 'hands') return
+    if (action === 'send') ex.send()
     if (action === 'settings') ex.edit()
     if (action === 'toggle') set(!state.target)
     if (action === 'gather' || action === 'scatter') set(action === 'gather')
@@ -42,7 +46,7 @@ async function start() {
       try {
         ui.music(await sound.toggle())
       } catch {
-        ui.toast('当前浏览器无法开启声音')
+        ui.toast(tr('当前浏览器无法开启声音'))
       }
     }
     if (action === 'replay') {
@@ -55,14 +59,17 @@ async function start() {
   let tracking = ''
   const hands = new HandInput(
     {
-      tracking: (label) => { tracking = label },
+      tracking: (label) => {
+        tracking = label
+      },
       landmarks: (found, _aspect, origin) => ui.preview.draw(found, origin),
       context: () => ex.context,
       confirm: () => ex.confirm(),
       targeting: () => !!ex.handTarget,
       holdTarget: () => ex.holdTarget(),
       locate: (x, y) => {
-        if (!ex.handTarget) ui.aim((1+x)*canvas.clientWidth/2, (1-y)*canvas.clientHeight/2, false)
+        if (!ex.handTarget)
+          ui.aim(((1 + x) * canvas.clientWidth) / 2, ((1 - y) * canvas.clientHeight) / 2, false)
       },
       clearAim: () => {
         ex.releaseHand()
@@ -89,8 +96,8 @@ async function start() {
       stroke: (x, y) => {
         player.idle = 0
         if (ex.busy) return
-        const px = (1 + x) * canvas.clientWidth / 2
-        const py = (1 - y) * canvas.clientHeight / 2
+        const px = ((1 + x) * canvas.clientWidth) / 2
+        const py = ((1 - y) * canvas.clientHeight) / 2
         ex.point(px, py, true)
         ui.aim(px, py)
         player.trails.move(x, y)
@@ -119,10 +126,34 @@ async function start() {
     release?.()
     release = undefined
   })
-  void ex.load().catch((e) => {
-    console.error(e)
-    ui.toast('相册载入失败，仍可欣赏星尘')
-  })
+  ex.sender = async (s, done) => (await import('./send/web')).send(s, done)
+  if (location.hash.startsWith('#gift=')) {
+    ex.receiving = true
+    const back = document.createElement('a')
+    back.id = 'make-tree'
+    back.href = location.pathname + '?lang=' + locale
+    back.textContent = say('home')
+    document.body.append(back)
+    onLanguage(() => {
+      back.textContent = say('home')
+      back.href = location.pathname + '?lang=' + locale
+    }, new AbortController().signal)
+    try {
+      const { receive } = await import('./send/links')
+      const received = await receive(location.hash)
+      await ex.load(received)
+      ui.toast((received.name ? received.name + ' · ' : '') + say('open'))
+    } catch {
+      const warning = document.createElement('p')
+      warning.id = 'gift-error'
+      warning.textContent = say('invalid')
+      document.body.append(warning)
+    }
+  } else
+    void ex.load().catch((e) => {
+      console.error(e)
+      ui.toast(tr('相册载入失败，仍可欣赏星尘'))
+    })
   function inputs() {
     if (!ex.busy && !release)
       release = bindInput(
@@ -149,6 +180,10 @@ async function start() {
     prev = time
     if (quality.sample(interval)) resize()
     const dt = Math.min(Math.max(interval, 0), 0.45)
+    if (document.getElementById('send-panel')) {
+      raf = requestAnimationFrame(frame)
+      return
+    }
     hands.sample(time)
     if (hands.state === 'on') {
       const context = ex.context
@@ -156,12 +191,18 @@ async function start() {
       ui.preview.guide.context(context, target?.kind === 'gift')
       if (context === 'tree') ui.showAim(target)
       else ui.clearAim()
-      if (ex.j.phase === 'inspect' && ex.j.selected?.kind === 'gift')
-        ex.giftPrompt(tracking === '请松开两指')
-      ui.tracking(context === 'blocked' ? '手势暂停'
-        : target ? (target.kind === 'gift' ? '礼盒已瞄准' : '照片已瞄准')
-        : tracking === '已识别单手' && context === 'tree' ? '请只伸食指'
-        : tracking || '请将手移入画面')
+      if (ex.j.phase === 'inspect' && ex.j.selected?.kind === 'gift') ex.giftPrompt(tracking === '请松开两指')
+      ui.tracking(
+        context === 'blocked'
+          ? '手势暂停'
+          : target
+            ? target.kind === 'gift'
+              ? '礼盒已瞄准'
+              : '照片已瞄准'
+            : tracking === '已识别单手' && context === 'tree'
+              ? '请只伸食指'
+              : tracking || '请将手移入画面',
+      )
     }
     ex.before(dt)
     player.frame(dt)
@@ -186,7 +227,7 @@ async function start() {
     active = true
     prev = 0
     cancelAnimationFrame(raf)
-    sound.pause(false)
+    sound.pause(!!document.getElementById('send-panel'))
     raf = requestAnimationFrame(frame)
   }
   function dispose() {
@@ -239,10 +280,16 @@ async function start() {
   resize()
   if (!document.hidden) resume()
 }
+const initialHash = location.hash
+window.addEventListener('hashchange', () => {
+  if (initialHash.startsWith('#gift=') || location.hash.startsWith('#gift=')) location.reload()
+})
 const managePhotos = new URLSearchParams(location.search).get('manage') === 'photos'
-const boot = managePhotos ? import('./studio/cleanup').then(m => m.showCleanup()) : start()
+const boot = managePhotos ? import('./studio/cleanup').then((m) => m.showCleanup()) : start()
 boot.catch(() => {
   const note = document.getElementById('notice')!
-  note.textContent = managePhotos ? '相册管理未能载入，请刷新重试。' : '画面初始化失败，请刷新页面或在支持 WebGL2 的浏览器中打开。'
+  note.textContent = managePhotos
+    ? tr('相册管理未能载入，请刷新重试。')
+    : tr('画面初始化失败，请刷新页面或在支持 WebGL2 的浏览器中打开。')
   note.classList.add('live')
 })

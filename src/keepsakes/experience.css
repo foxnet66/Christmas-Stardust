@@ -171,3 +171,5 @@
   padding: 8px 17px;
   border: 1px solid #e9c58270;
 }
+.ex-note { max-width:92vw; white-space:normal; width:max-content; overflow-wrap:anywhere }
+html:not(:lang(zh)) .ex-note { letter-spacing:.04em; }

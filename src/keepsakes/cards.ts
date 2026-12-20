@@ -1,17 +1,18 @@
+import { tr, sample } from '../i18n'
 import './cards.css'
 import { fibreTile, vignette } from './cards-art'
 import { clamp, smooth } from '../utils/math'
 import type { Gift, Photo } from '../studio'
 
 const labels: Record<Gift['type'], string> = {
-  tea: 'Something Sweet',
-  dinner: 'A Table for Two',
-  travel: 'Bon Voyage',
-  movie: 'A Night at the Movies',
-  letter: 'A Christmas Letter',
-  audio: 'A Voice to Remember',
-  video: 'A Moment in Time',
-  wish: 'Make a Wish',
+  tea: '奶茶兑换券',
+  dinner: '晚餐邀请',
+  travel: '旅行邀请',
+  movie: '电影约会券',
+  letter: '一封长信',
+  audio: '专属语音',
+  video: '珍藏视频',
+  wish: '自定义愿望券',
 }
 
 function tag<T extends keyof HTMLElementTagNameMap>(name: T, style: string, content = '') {
@@ -68,8 +69,9 @@ export class Cards {
   }
 
   photo(p: Photo) {
+    p = sample(p)
     this.clear()
-    const copy = (this.caption = scroller(tag('section', 'cs-photo-copy'), '照片回忆'))
+    const copy = (this.caption = scroller(tag('section', 'cs-photo-copy'), tr('照片回忆')))
     const meta = [dateLine(p.date), p.place].filter(Boolean)
     if (meta.length) copy.append(tag('div', 'cs-photo-meta', meta.join('   ·   ')))
     if (p.title) copy.append(tag('h2', 'cs-photo-title', p.title))
@@ -78,17 +80,18 @@ export class Cards {
   }
 
   gift(g: Gift) {
+    g = sample(g)
     this.clear()
     const el = (this.paper = tag('article', 'cs-paper'))
-    el.setAttribute('aria-label', g.title || labels[g.type])
+    el.setAttribute('aria-label', g.title || tr(labels[g.type]))
     el.dataset.kind = g.type
     this.sheet ||= fibreTile()
     el.style.setProperty('--cs-roughness', this.sheet)
     const art = vignette(g.type)
     art.className = 'cs-vignette'
-    const top = tag('div', 'cs-type', labels[g.type])
+    const top = tag('div', 'cs-type', tr(labels[g.type]))
     const heading = tag('h2', 'cs-dedication', g.title)
-    const writing = scroller(tag('div', 'cs-writing'), g.type === 'letter' ? '书信正文' : '礼物内容')
+    const writing = scroller(tag('div', 'cs-writing'), g.type === 'letter' ? tr('书信正文') : tr('礼物内容'))
     const body = tag('p', 'cs-message', g.text)
     const text = tag('div', 'cs-wording')
     if (g.title) text.append(heading, tag('div', 'cs-flourish', '✦'))
@@ -98,7 +101,7 @@ export class Cards {
     if (g.type === 'letter' && g.text) {
       this.line = body
       body.style.opacity = '0'
-      const more = (this.full = tag('button', 'cs-full', '显示全文'))
+      const more = (this.full = tag('button', 'cs-full', tr('显示全文')))
       more.type = 'button'
       more.addEventListener('click', () => this.finishLetter())
       writing.addEventListener(
@@ -114,18 +117,18 @@ export class Cards {
         const player = (this.media = tag(g.type, 'cs-player'))
         player.controls = true
         player.preload = 'metadata'
-        player.setAttribute('aria-label', g.title || labels[g.type])
+        player.setAttribute('aria-label', g.title || tr(labels[g.type]))
         if (player instanceof HTMLVideoElement) player.playsInline = true
         player.onplaying = () => this.setPlaying(true)
         player.onpause = player.onended = () => this.setPlaying(false)
         player.onerror = () => {
           this.setPlaying(false)
-          player.replaceWith(tag('p', 'cs-media-missing', '此设备无法播放该文件'))
+          player.replaceWith(tag('p', 'cs-media-missing', tr('此设备无法播放该文件')))
         }
         player.src = g.src
         el.append(player)
       } else {
-        el.append(tag('p', 'cs-media-missing', g.type === 'video' ? '还没有附上视频' : '还没有附上语音'))
+        el.append(tag('p', 'cs-media-missing', g.type === 'video' ? tr('还没有附上视频') : tr('还没有附上语音')))
       }
     }
     el.style.visibility = 'hidden'
@@ -206,7 +209,7 @@ export class Cards {
           -3.8 * curl +
           'vw,' +
           lift +
-          'dvh,0) scale(' +
+          'vh,0) scale(' +
           scale +
           ') rotateZ(' +
           (-7 * rise + 10 * curl) +

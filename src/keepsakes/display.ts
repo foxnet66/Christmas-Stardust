@@ -1,3 +1,4 @@
+import { mini } from '../i18n'
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { Mount } from './mount'
@@ -81,13 +82,14 @@ export class Display {
     this.tick = 1
     this.lastAngle = this.player.angle
     this.turn = this.swing = 0
+    if (mini && this.world?.quality === 0 && !this.flat) this.flat = new Flat()
     for (let i = 0; i < 5; i++) this.mount({ kind: 'gift', index: i })
   }
   private mount(item: Selection) {
     const k = keyOf(item)
     let m = this.mounts.get(k)
     if (!m) {
-      m = new Mount(item, this.album!, !!this.world)
+      m = new Mount(item, this.album!, !!this.world && !this.flat)
       this.mounts.set(k, m)
       this.scene.add(m.group)
     }
@@ -133,6 +135,14 @@ export class Display {
     const w = this.canvas.clientWidth,
       h = this.canvas.clientHeight
     if (!w || !h) return
+    // In the mini tool keep the same world projection and hit tests when
+    // dropping to a composited Canvas ornament layer on slower GPUs.
+    if (mini && this.world?.quality === 0 && !this.flat && !j.blocked) {
+      for (const m of this.mounts.values()) m.dispose()
+      this.mounts.clear()
+      this.restore()
+      this.flat = new Flat()
+    }
     const gl = this.world?.renderer
     const aspect = w / h
     this.camera.aspect = aspect
@@ -144,7 +154,7 @@ export class Display {
     const visit = smooth(0.22, 0.83, j.opening)
     const bloom = this.player.u.uBackdrop.value
     if (this.flat) {
-      this.canvas.style.filter =
+      if (!this.world) this.canvas.style.filter =
         bloom.y || bloom.x ? 'blur(' + bloom.x * 6 + 'px) brightness(' + (1 - bloom.y) + ')' : ''
       this.flat.begin(w, h, f, bloom.y)
     }
@@ -274,7 +284,7 @@ export class Display {
       const opened = gift && this.settings.opened.includes(o.index)
       const open = selected ? j.opening : 0
       m.update(alpha, focus, open, opened, t, diss, level * coverage)
-      if (this.world) m.attach(this.world, p.az, baseRadius, p.y, p.size)
+      if (this.world && !this.flat) m.attach(this.world, p.az, baseRadius, p.y, p.size)
       const width = projected * m.width,
         height = projected * m.height
       if (this.flat && alpha > 0.002)
@@ -310,11 +320,11 @@ export class Display {
       const auto = gl.autoClear,
         map = gl.toneMapping
       try {
-        this.environment(gl)
+        if (!this.flat) this.environment(gl)
         gl.autoClear = false
         gl.toneMapping = T.NoToneMapping
         gl.clearDepth()
-        if (this.hits.length || movieFade > 0.001) gl.render(this.scene, this.camera)
+        if (!this.flat && (this.hits.length || movieFade > 0.001)) gl.render(this.scene, this.camera)
         if (film) this.finale.render(gl, j.cinema, w, h)
       } finally {
         gl.autoClear = auto

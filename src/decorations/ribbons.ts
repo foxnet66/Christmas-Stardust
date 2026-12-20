@@ -1,3 +1,4 @@
+import { mini } from '../i18n'
 import * as T from 'three'
 import { rng, polar, TAU } from '../utils/math'
 import { lightCloud } from '../particles/lights'
@@ -25,8 +26,8 @@ export function ribbons(u: Shared) {
     seed: number[] = []
   const random = rng(3640)
   for (const side of [0, 1]) {
-    const n = 460,
-      m = 12
+    const n = mini ? 308 : 460,
+      m = mini ? 8 : 12
     for (let j = 0; j <= n; j++) {
       for (let k = 0; k <= m; k++) {
         const t = j / n,

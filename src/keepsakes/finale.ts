@@ -1,3 +1,4 @@
+import { tr, wish } from '../i18n'
 import * as T from 'three'
 import { clamp, smooth, rng, TAU } from '../utils/math'
 import type { Settings } from '../studio'
@@ -47,7 +48,7 @@ export function inscription(data: Settings) {
   const ctx = el.getContext('2d')!
   const cx = el.width * 0.5
   const name = data.name.trim() === 'Merry Christmas' ? '' : data.name.trim()
-  const words = data.blessing.trim() || 'To the ones I love.'
+  const words = wish(data.blessing.trim()) || tr('致我爱的人。')
   ctx.translate(cx, 0)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -69,7 +70,7 @@ export function inscription(data: Settings) {
   }
   const mid = name ? 457 : 489
   const heading = name ? mid - 212 : mid - 146
-  text('Merry Christmas', heading, 183, 1404, true)
+  text(tr('圣诞快乐'), heading, 183, 1404, true)
   let lineY = mid - 6
   if (name) {
     text(name, mid - 47, 113, 1230)
