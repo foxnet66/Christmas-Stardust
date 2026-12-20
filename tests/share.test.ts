@@ -107,6 +107,7 @@ test('server rejects disabled sharing, invalid origins, oversized submissions an
     },
   } as unknown as IncomingMessage
   delete process.env.STARDUST_SHARE_ENABLED
+  delete process.env.BLOB_READ_WRITE_TOKEN
   await handler(req, res)
   assert.equal(status, 503)
   process.env.STARDUST_SHARE_ENABLED = '1'
@@ -175,4 +176,38 @@ test('a music and video gift larger than the inline limit travels by ZIP without
   assert.deepEqual(new Uint8Array(await assets.get(opened.gifts[0].src)!.blob.arrayBuffer()), movie)
   assert.equal(opened.photos[0].src, s.photos[0].src)
   releaseSettings(opened)
+})
+
+test('only the official production site enables connected storage by default and accepts an explicit opt-out', async () => {
+  const req = { method: 'GET', url: '/api/gifts', headers: {} } as IncomingMessage
+  let value: unknown
+  const res = {
+    setHeader() {},
+    writeHead() {},
+    end(body: string) {
+      value = JSON.parse(body).enabled
+    },
+  } as unknown as ServerResponse
+  const check = async (expected: boolean) => {
+    value = undefined
+    await handler(req, res)
+    assert.equal(value, expected)
+  }
+  delete process.env.STARDUST_SHARE_ENABLED
+  delete process.env.BLOB_READ_WRITE_TOKEN
+  process.env.VERCEL_ENV = 'production'
+  process.env.VERCEL_PROJECT_PRODUCTION_URL = 'noelglow.vercel.app'
+  await check(false)
+  process.env.BLOB_READ_WRITE_TOKEN = 'test'
+  await check(true)
+  process.env.VERCEL_ENV = 'preview'
+  await check(false)
+  process.env.VERCEL_ENV = 'production'
+  process.env.VERCEL_PROJECT_PRODUCTION_URL = 'example.invalid'
+  await check(false)
+  process.env.STARDUST_SHARE_ENABLED = '1'
+  await check(true)
+  process.env.VERCEL_PROJECT_PRODUCTION_URL = 'noelglow.vercel.app'
+  process.env.STARDUST_SHARE_ENABLED = '0'
+  await check(false)
 })

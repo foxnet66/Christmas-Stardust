@@ -2,7 +2,8 @@ import { get, put } from '@vercel/blob'
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 const prefix = 'noel-v1/'
-const ttl = 7 * 86400000
+const ttlDays = 7
+const ttl = ttlDays * 86400000
 const limit = 3800016
 const quota = new Map<string, { since: number; n: number }>()
 function allowed(ip: string) {
@@ -14,7 +15,15 @@ function allowed(ip: string) {
   return ++row.n <= 12
 }
 export default async function handler(req: IncomingMessage & { body?: unknown }, res: ServerResponse) {
-  const enabled = process.env.STARDUST_SHARE_ENABLED === '1' && !!process.env.BLOB_READ_WRITE_TOKEN
+  // Only the official production site opts in on connection. Other deployments
+  // require explicit configuration. A kill switch always takes precedence.
+  const official =
+    process.env.VERCEL_ENV === 'production' &&
+    process.env.VERCEL_PROJECT_PRODUCTION_URL === 'noelglow.vercel.app'
+  const optedIn =
+    process.env.STARDUST_SHARE_ENABLED === '1' ||
+    (official && process.env.STARDUST_SHARE_ENABLED === undefined)
+  const enabled = optedIn && !!process.env.BLOB_READ_WRITE_TOKEN
   const url = new URL(req.url || '/', 'https://localhost')
   const id = url.searchParams.get('id')
   const answer = (status: number, body: object = {}) => {
@@ -63,6 +72,7 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
         access: 'private',
         contentType: 'application/octet-stream',
         addRandomSuffix: false,
+        ttlDays,
       })
       return answer(201, { id: code })
     }
