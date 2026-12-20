@@ -120,3 +120,59 @@ test('server rejects disabled sharing, invalid origins, oversized submissions an
   await cleanup(req, res)
   assert.equal(status, 403)
 })
+
+import { giftPage } from '../src/send/address'
+import { archive, unpack as readGift } from '../src/studio/archive'
+
+test('legacy fragments survive known share suffixes, encoding and soft line wraps', async () => {
+  const source = draft()
+  const link = await make(source)
+  const hash = new URL(link).hash
+  for (const v of [
+    hash + '?from=timeline&isappinstalled=0',
+    hash + '&utm_source=chat',
+    hash + '%E3%80%82',
+    hash + '.',
+    hash + '#wechat_redirect',
+    hash.replace('=', '%3D'),
+    link.slice(0, 80) + '\n' + link.slice(80),
+  ]) {
+    assert.deepEqual(await receive(v), { ...source, opened: [] })
+  }
+  assert.ok(giftPage(new URL(link.split('#')[0])))
+  assert.ok(giftPage(new URL(baseURI + '?gift=file')))
+  assert.ok(!giftPage(new URL(baseURI)))
+  await assert.rejects(receive(hash.slice(0, 120)), { reason: 'invalid' })
+  await assert.rejects(receive(''), { reason: 'invalid' })
+})
+test('only confirmed expiry displays expired, not a timeout, missing blob or server outage', async (t) => {
+  const link = '#gift=b.' + 'a'.repeat(32) + '.' + 'A'.repeat(16) + '.' + 'A'.repeat(43)
+  let status = 410
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status }))
+  await assert.rejects(receive(link), { reason: 'expired' })
+  status = 404
+  await assert.rejects(receive(link), { reason: 'missing' })
+  status = 503
+  await assert.rejects(receive(link), { reason: 'network' })
+})
+test('a music and video gift larger than the inline limit travels by ZIP without access to sender storage', async () => {
+  const s = draft()
+  const movie = new Uint8Array(1100000)
+  movie[1048600] = 51
+  s.music = attach(new Blob(['audio'], { type: 'audio/mpeg' }), 'original.mp3')
+  s.gifts[0] = {
+    type: 'video',
+    title: 'For you',
+    text: 'Play',
+    src: attach(new Blob([movie], { type: 'video/mp4' }), 'original.mp4'),
+  }
+  const zip = await archive(s, true)
+  releaseSettings(s)
+  const opened = await readGift(new File([zip], 'Christmas-Gift.zip'))
+  assert.deepEqual(opened.opened, [])
+  assert.equal(opened.name, s.name)
+  assert.equal(await assets.get(opened.music)?.blob.text(), 'audio')
+  assert.deepEqual(new Uint8Array(await assets.get(opened.gifts[0].src)!.blob.arrayBuffer()), movie)
+  assert.equal(opened.photos[0].src, s.photos[0].src)
+  releaseSettings(opened)
+})

@@ -428,3 +428,20 @@ button:active svg {
 }
 #controls:not(.dim) #send::after,#controls #send:hover::after,#controls #send:focus-visible::after{opacity:1}
 body:has(#notice.live) #controls #send::after{opacity:0}
+#gift-error {
+  top:50%;left:50%;transform:translate(-50%,-50%);width:min(90%,420px);
+  z-index:14;max-height:75vh;overflow:auto;border:1px solid #deb87555;
+  font:16px/1.65 Arial,'PingFang SC',sans-serif;
+}
+#gift-error p{margin:0}
+#gift-error textarea{
+  display:block;resize:none;width:100%;margin:16px 0 0;padding:10px;border:1px solid #deb87566;
+  background:#010513;border-radius:10px;user-select:text;-webkit-user-select:text;color:#fff;font:16px/1.5 Arial,sans-serif;
+}
+#gift-error button{margin:14px auto 0;padding:8px 20px;width:auto;height:auto;min-height:42px;border-radius:24px;background:#e9c582;color:#080c17;font:15px/1.4 Arial,sans-serif}
+
+#send-panel .parcel{display:grid;place-items:center;flex:none;margin-top:auto;width:88px;height:88px;border-radius:50%;background:radial-gradient(#e9c58220,#e9c58204);border:1px solid #e9c58244;color:#fbd997}
+#send-panel .parcel svg{width:54px;height:54px;filter:drop-shadow(0 2px 6px #eeac3d55)}
+#send-panel .parcel~.about{flex:none}
+#send-panel .parcel~.about:last-child{margin-bottom:auto}
+@media(max-height:580px){#send-panel .parcel{display:none}}

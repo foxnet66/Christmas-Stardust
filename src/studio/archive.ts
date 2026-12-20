@@ -35,13 +35,32 @@ export const configuration = (s: Settings) => new Blob([payload(encoded(s))], { 
 
 // Store media as-is. Already-compressed photos and videos need no further
 // deflation. Chunked reads keep large movies off the JavaScript heap.
-export async function archive(s: Settings): Promise<Blob> {
+export async function archive(s: Settings, gift = false): Promise<Blob> {
   const { Zip, ZipPassThrough } = await import('three/addons/libs/fflate.module.js')
   const filemap = new Map<string, { key: string; blob: Blob }>()
   const entries = new Map<string, Blob>()
   for (const path of new Set(paths(s))) {
     const asset = assets.get(path)
-    if (asset) filemap.set(path, asset)
+    if (asset && gift && s.photos.some((p) => p.src === path)) {
+      // Re-encode personal photos instead of including original EXIF in gifts.
+      const image = new Image()
+      image.src = path
+      await image.decode()
+      const c = document.createElement('canvas')
+      const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight))
+      c.width = Math.max(1, Math.round(image.naturalWidth * scale))
+      c.height = Math.max(1, Math.round(image.naturalHeight * scale))
+      const ctx = c.getContext('2d')!
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, c.width, c.height)
+      ctx.drawImage(image, 0, 0, c.width, c.height)
+      const blob = await new Promise<Blob>((ok, no) =>
+        c.toBlob((b) => (b ? ok(b) : no(Error('photo'))), 'image/jpeg', 0.88),
+      )
+      c.width = c.height = 1
+      filemap.set(path, { key: 'media/' + ref() + '.jpg', blob })
+    } else if (asset) filemap.set(path, asset)
+    else if (gift) continue
     else {
       const name = publicPath(path)
       const res = await fetch(path, { mode: 'same-origin', redirect: 'error' })
@@ -53,7 +72,12 @@ export async function archive(s: Settings): Promise<Blob> {
       })
     }
   }
-  const settings = mapped(s, (path) => filemap.get(path)!.key)
+  const settings = mapped(s, (path) => filemap.get(path)?.key ?? publicPath(path))
+  if (gift)
+    settings.photos.forEach((p, i) => {
+      const name = assets.get(s.photos[i].src)?.name
+      if (name && name.replace(/\.[^.]*$/, '') === p.title) p.title = ''
+    })
   entries.set(manifest, new Blob([utf.encode(payload(settings))]))
   filemap.forEach((a) => entries.set(a.key, a.blob))
   if (
@@ -78,7 +102,7 @@ export async function archive(s: Settings): Promise<Blob> {
   return new Blob(parts, { type: 'application/zip' })
 }
 
-export async function unpack(file: File, current: Settings): Promise<Settings> {
+export async function unpack(file: File, current?: Settings): Promise<Settings> {
   const media = new Map<string, Media>()
   let json: Blob = file
   if (/\.zip$/i.test(file.name)) {
@@ -117,6 +141,7 @@ export async function unpack(file: File, current: Settings): Promise<Settings> {
     if (!config || media.size + 1 !== seen.size) throw Error(tr('缺少素材或配置，请选择完整备份'))
     json = config
   } else {
+    if (!current) throw Error()
     for (const url of paths(current)) {
       const asset = assets.get(url)
       if (asset) media.set(asset.key, asset)

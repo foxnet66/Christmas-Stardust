@@ -1,5 +1,6 @@
 import { say } from '../send/copy'
-const receiving = location.hash.startsWith('#gift=')
+import { giftPage } from '../send/address'
+const receiving = giftPage(location)
 import { tr, languageMenu, onLanguage } from '../i18n'
 import './style.css'
 import type { Target } from '../gestures/aim'
@@ -71,6 +72,7 @@ export class Controls {
       'keydown',
       (e) => {
         if (
+          document.getElementById('gift-error') ||
           document.getElementById('send-panel') ||
           e.target instanceof HTMLSelectElement ||
           e.defaultPrevented ||

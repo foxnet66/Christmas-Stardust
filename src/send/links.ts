@@ -2,6 +2,7 @@ import { gzipSync, gunzipSync, strToU8, strFromU8 } from 'fflate'
 import { assets, encoded, parse, mime, type Media, type Settings } from '../studio/store'
 import { locale } from '../i18n'
 import originals from '../i18n/originals.json'
+import { giftBody } from './address'
 import { picture } from './portrait'
 
 const max = 3800000
@@ -15,7 +16,7 @@ function bytes(b64: string) {
   return Uint8Array.from(text, (c) => c.charCodeAt(0))
 }
 function origin() {
-  return location.origin + location.pathname + '?lang=' + encodeURIComponent(locale) + '#gift='
+  return location.origin + location.pathname + '?lang=' + encodeURIComponent(locale) + '&gift=1#gift='
 }
 function previewJpeg(img: HTMLImageElement, size: number, q: number) {
   const canvas = document.createElement('canvas')
@@ -209,22 +210,50 @@ export async function makeLink(s: Settings, cloud: boolean, signal: AbortSignal)
     base64(new Uint8Array(await crypto.subtle.exportKey('raw', key)))
   )
 }
+export class GiftProblem extends Error {
+  constructor(public reason: 'expired' | 'network' | 'invalid' | 'missing' | 'unsupported') {
+    super(reason)
+  }
+}
+
 export async function receive(hash: string) {
-  const body = hash.slice('#gift='.length)
-  if (/^a\.[\w-]+$/.test(body) && body.length <= 62000) return unpack(bytes(body.slice(2)))
-  if (!/^b\.[a-f0-9]{32}\.[\w-]{16}\.[\w-]{43}$/.test(body)) throw Error()
+  let body: string
+  try {
+    body = giftBody(hash)
+    if (/^a\.[\w-]+$/.test(body)) return unpack(bytes(body.slice(2)))
+    if (!/^b\.[a-f0-9]{32}\.[\w-]{16}\.[\w-]{43}$/.test(body)) throw Error()
+  } catch {
+    throw new GiftProblem('invalid')
+  }
+  if (!globalThis.crypto?.subtle) throw new GiftProblem('unsupported')
   const [, id, nonce, secret] = body.split('.')
-  const key = await crypto.subtle.importKey('raw', bytes(secret), 'AES-GCM', false, ['decrypt'])
-  const res = await fetch('/api/gifts?id=' + id, {
-    cache: 'no-store',
-    redirect: 'error',
-    credentials: 'omit',
-  })
-  if (!res.ok || Number(res.headers.get('content-length')) > max + 16) throw Error()
-  const data = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: bytes(nonce) },
-    key,
-    await res.arrayBuffer(),
-  )
-  return unpack(new Uint8Array(data))
+  let cipher: ArrayBuffer
+  try {
+    const res = await fetch('/api/gifts?id=' + id, {
+      cache: 'no-store',
+      redirect: 'error',
+      credentials: 'omit',
+      signal: AbortSignal.timeout?.(15000),
+    })
+    if (res.status === 410) throw new GiftProblem('expired')
+    if (res.status === 404) throw new GiftProblem('missing')
+    if (
+      !res.ok ||
+      Number(res.headers.get('content-length')) > max + 16 ||
+      res.headers.get('content-type')?.includes('text/html')
+    )
+      throw new GiftProblem('network')
+    cipher = await res.arrayBuffer()
+    if (cipher.byteLength > max + 16) throw new GiftProblem('network')
+  } catch (e) {
+    if (e instanceof GiftProblem) throw e
+    throw new GiftProblem('network')
+  }
+  try {
+    const key = await crypto.subtle.importKey('raw', bytes(secret), 'AES-GCM', false, ['decrypt'])
+    const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(nonce) }, key, cipher)
+    return unpack(new Uint8Array(data))
+  } catch {
+    throw new GiftProblem('invalid')
+  }
 }

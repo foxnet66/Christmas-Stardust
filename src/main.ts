@@ -1,3 +1,4 @@
+import { giftPage, giftBody } from './send/address'
 import { say } from './send/copy'
 import { locale, onLanguage } from './i18n'
 import { tr } from './i18n'
@@ -127,7 +128,7 @@ async function start() {
     release = undefined
   })
   ex.sender = async (s, done) => (await import('./send/web')).send(s, done)
-  if (location.hash.startsWith('#gift=')) {
+  if (giftPage(location)) {
     ex.receiving = true
     const back = document.createElement('a')
     back.id = 'make-tree'
@@ -138,16 +139,86 @@ async function start() {
       back.textContent = say('home')
       back.href = location.pathname + '?lang=' + locale
     }, new AbortController().signal)
-    try {
-      const { receive } = await import('./send/links')
-      const received = await receive(location.hash)
+    const showGift = async (received: import('./studio/store').Settings) => {
       await ex.load(received)
       ui.toast((received.name ? received.name + ' · ' : '') + say('open'))
-    } catch {
-      const warning = document.createElement('p')
+    }
+    const problem = (reason: 'network' | 'expired' | 'invalid' | 'missing' | 'unsupported' | 'choose') => {
+      const warning = document.createElement('section')
       warning.id = 'gift-error'
-      warning.textContent = say('invalid')
+      warning.setAttribute('role', 'alert')
+      const message = document.createElement('p')
+      message.textContent = say(reason)
+      warning.append(message)
+      if (reason === 'invalid') {
+        const input = document.createElement('textarea')
+        input.placeholder = say('paste')
+        input.setAttribute('aria-label', say('paste'))
+        input.spellcheck = false
+        input.autocomplete = 'off'
+        input.autocapitalize = 'off'
+        input.addEventListener('keydown', (e) => e.stopPropagation())
+        const open = document.createElement('button')
+        open.textContent = say('openLink')
+        open.onclick = () => {
+          try {
+            const token = giftBody(input.value)
+            const target = '#gift=' + token
+            if (location.hash === target) location.reload()
+            else location.replace(target)
+          } catch {
+            input.select()
+            message.textContent = say('invalid')
+          }
+        }
+        warning.append(input, open)
+      } else if (reason === 'network') {
+        const retry = document.createElement('button')
+        retry.textContent = say('retry')
+        retry.onclick = () => location.reload()
+        warning.append(retry)
+      }
+      if (reason === 'choose' || reason === 'invalid') {
+        const picker = document.createElement('input')
+        picker.type = 'file'
+        picker.accept = '.zip,application/zip'
+        picker.hidden = true
+        const choose = document.createElement('button')
+        choose.textContent = say('chooseFile')
+        choose.onclick = () => picker.click()
+        picker.onchange = async () => {
+          const file = picker.files?.[0]
+          if (!file || choose.disabled) return
+          picker.value = ''
+          choose.disabled = true
+          message.textContent = say('making')
+          try {
+            const { unpack } = await import('./studio/archive')
+            const gift = await unpack(file)
+            await showGift(gift)
+            warning.remove()
+          } catch {
+            choose.disabled = false
+            message.textContent = say('badFile')
+          }
+        }
+        warning.append(picker, choose)
+      }
       document.body.append(warning)
+    }
+    if (new URLSearchParams(location.search).get('gift') === 'file' && !location.hash.startsWith('#gift='))
+      problem('choose')
+    else {
+      try {
+        const { receive, GiftProblem } = await import('./send/links')
+        const received = await receive(location.hash).catch((e) => {
+          problem(e instanceof GiftProblem ? e.reason : 'network')
+          return null
+        })
+        if (received) await showGift(received)
+      } catch {
+        problem('network')
+      }
     }
   } else
     void ex.load().catch((e) => {
@@ -280,11 +351,11 @@ async function start() {
   resize()
   if (!document.hidden) resume()
 }
-const initialHash = location.hash
+const initialGift = giftPage(location)
 window.addEventListener('hashchange', () => {
-  if (initialHash.startsWith('#gift=') || location.hash.startsWith('#gift=')) location.reload()
+  if (initialGift || giftPage(location)) location.reload()
 })
-const managePhotos = new URLSearchParams(location.search).get('manage') === 'photos'
+const managePhotos = !initialGift && new URLSearchParams(location.search).get('manage') === 'photos'
 const boot = managePhotos ? import('./studio/cleanup').then((m) => m.showCleanup()) : start()
 boot.catch(() => {
   const note = document.getElementById('notice')!
