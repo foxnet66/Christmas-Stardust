@@ -83,8 +83,12 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
       await result.stream.cancel()
       return answer(410)
     }
-    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': result.blob.size })
-    res.end(Buffer.from(await new Response(result.stream).arrayBuffer()))
+    // Private Blob streams can omit Content-Length. The SDK reports zero
+    // in that case, so only commit headers after reading the actual bytes.
+    const data = Buffer.from(await new Response(result.stream).arrayBuffer())
+    if (data.length < 36 || data.length > limit) return answer(503)
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': data.length })
+    res.end(data)
   } catch {
     if (!res.headersSent) answer(503)
     else res.end()

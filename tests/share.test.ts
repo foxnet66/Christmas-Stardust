@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { MockAgent, getGlobalDispatcher, setGlobalDispatcher } from 'undici'
 import assert from 'node:assert/strict'
 import { gzipSync, strToU8 } from 'fflate'
 import { pack, unpack, receive, makeLink } from '../src/send/links'
@@ -250,4 +251,45 @@ test('standalone gift embeds shipped assets and personal audio, even offline', a
   assert.equal(await assets.get(gift.music)?.blob.text(), 'our song')
   assert.notEqual(assets.get(gift.music)?.name, 'sender.mp3')
   releaseSettings(gift)
+})
+
+test('private store responses without a Content-Length still deliver the complete gift', async (t) => {
+  const env = process.env
+  process.env = { ...env, STARDUST_SHARE_ENABLED: '1', BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_mock_test' }
+  delete process.env.BLOB_STORE_ID
+  delete process.env.VERCEL_OIDC_TOKEN
+  const dispatcher = getGlobalDispatcher()
+  const mock = new MockAgent()
+  mock.disableNetConnect()
+  setGlobalDispatcher(mock)
+  t.after(async () => {
+    process.env = env
+    setGlobalDispatcher(dispatcher)
+    await mock.close()
+  })
+  const req = { method: 'GET', url: '/api/gifts?id=' + 'a'.repeat(32) } as IncomingMessage
+  const data = Buffer.alloc(512, 42)
+  let status = 0
+  let length: number | undefined
+  let body: unknown
+  const res = {
+    setHeader() {},
+    writeHead(code: number, headers: Record<string, number>) {
+      status = code
+      length = headers['Content-Length']
+    },
+    end(bytes: unknown) {
+      body = bytes
+    },
+  } as unknown as ServerResponse
+  const store = mock.get(/^https:\/\/mock\.private\.blob\.vercel-storage\.com$/)
+  const path = '/noel-v1/' + 'a'.repeat(32) + '?cache=0'
+  store.intercept({ path }).reply(200, data)
+  store.intercept({ path }).reply(200, Buffer.alloc(0))
+  await handler(req, res)
+  assert.equal(status, 200)
+  assert.equal(length, data.byteLength)
+  assert.deepEqual(body, data)
+  await handler(req, res)
+  assert.equal(status, 503)
 })
