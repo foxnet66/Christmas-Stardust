@@ -211,3 +211,43 @@ test('only the official production site enables connected storage by default and
   process.env.STARDUST_SHARE_ENABLED = '0'
   await check(false)
 })
+
+import { withoutUploads } from '../src/send/links'
+test('optional media-free link keeps the message and never changes the original', async () => {
+  const s = draft()
+  s.music = attach(new Blob(['song'], { type: 'audio/mpeg' }), 'music.mp3')
+  s.photos[1].src = attach(new Blob(['photo'], { type: 'image/jpeg' }), 'private.jpg')
+  s.gifts[0] = {
+    type: 'video',
+    title: 'Birthday',
+    text: 'My message',
+    src: attach(new Blob(['movie'], { type: 'video/mp4' }), 'movie.mp4'),
+  }
+  const url = await make(withoutUploads(s))
+  const out = await receive(new URL(url).hash)
+  assert.equal(out.name, s.name)
+  assert.equal(out.photos.length, s.photos.length - 1)
+  assert.equal(out.music, '')
+  assert.deepEqual(out.gifts[0], { type: 'letter', title: 'Birthday', text: 'My message', src: '' })
+  assert.equal(s.gifts[0].type, 'video')
+  assert.ok(assets.has(s.music))
+  releaseSettings(s)
+})
+
+test('standalone gift embeds shipped assets and personal audio, even offline', async (t) => {
+  const s = draft()
+  s.photos = s.photos.slice(0, 1)
+  s.music = attach(new Blob(['our song'], { type: 'audio/mpeg' }), 'sender.mp3')
+  const image = new Uint8Array([255, 216, 255, 217])
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(image))
+  const zip = await archive(s, 'standalone')
+  assert.equal(fetch.mock.callCount(), 1)
+  releaseSettings(s)
+  const gift = await readGift(new File([zip], 'gift.zip'))
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.deepEqual(gift.opened, [])
+  assert.deepEqual(new Uint8Array(await assets.get(gift.photos[0].src)!.blob.arrayBuffer()), image)
+  assert.equal(await assets.get(gift.music)?.blob.text(), 'our song')
+  assert.notEqual(assets.get(gift.music)?.name, 'sender.mp3')
+  releaseSettings(gift)
+})

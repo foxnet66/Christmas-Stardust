@@ -274,3 +274,25 @@
     margin-left: 3px;
   }
 }
+#send-panel .tree-seal {
+  margin-top: auto;
+  width: min(38%, 144px);
+  min-height: 56px;
+  max-height: 45%;
+  aspect-ratio: 1;
+  color: #f4d795;
+  background: radial-gradient(closest-side, #dfa85824, transparent);
+}
+#send-panel .tree-seal svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px #fad69370);
+}
+#send-panel .tree-seal ~ a:last-child {
+  margin-bottom: auto;
+}

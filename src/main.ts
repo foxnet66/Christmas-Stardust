@@ -1,7 +1,7 @@
 import { giftPage, giftBody } from './send/address'
 import { say } from './send/copy'
 import { locale, onLanguage } from './i18n'
-import { tr } from './i18n'
+import { tr, restoreLanguage } from './i18n'
 import { Experience } from './keepsakes/experience'
 import { Controls } from './ui/controls'
 import { Sound } from './audio/score'
@@ -12,6 +12,8 @@ import { extensions } from './core/extensions'
 import type { Player } from './core/player'
 import { clamp } from './utils/math'
 
+const offline = import.meta.env.OFFLINE_GIFT
+if (offline) restoreLanguage(document.documentElement.lang)
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!
 async function start() {
   const sound = new Sound()
@@ -55,7 +57,7 @@ async function start() {
       ui.morph(true)
     }
     if (action === 'screen') void ui.fullscreen()
-    if (action === 'hands') void hands.toggle()
+    if (action === 'hands' && !offline) void hands.toggle()
   })
   let tracking = ''
   const hands = new HandInput(
@@ -127,8 +129,14 @@ async function start() {
     release?.()
     release = undefined
   })
-  ex.sender = async (s, done) => (await import('./send/web')).send(s, done)
-  if (giftPage(location)) {
+  if (!offline) ex.sender = async (s, done) => (await import('./send/web')).send(s, done)
+  if (offline) {
+    ex.receiving = true
+    const { readPage } = await import('./send/readPage')
+    const received = await readPage()
+    await ex.load(received)
+    ui.toast((received.name ? received.name + ' · ' : '') + say('open'))
+  } else if (giftPage(location)) {
     ex.receiving = true
     const back = document.createElement('a')
     back.id = 'make-tree'
@@ -351,7 +359,7 @@ async function start() {
   resize()
   if (!document.hidden) resume()
 }
-const initialGift = giftPage(location)
+const initialGift = offline || giftPage(location)
 window.addEventListener('hashchange', () => {
   if (initialGift || giftPage(location)) location.reload()
 })

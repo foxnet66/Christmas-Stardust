@@ -48,7 +48,17 @@
     "copyInbox": "複製收禮網址",
     "choose": "請選擇收到的禮物 ZIP，不必解壓縮。",
     "chooseFile": "選擇禮物檔案",
-    "badFile": "請選擇完整的禮物 ZIP。"
+    "badFile": "請選擇完整的禮物 ZIP。",
+    "page": "儲存互動網頁",
+    "sendPage": "傳送互動網頁",
+    "pageInfo": "只需傳送這個 HTML 檔案。對方用電腦瀏覽器開啟，就能轉動聖誕樹、看照片和拆禮物。",
+    "openBrowser": "聊天預覽可能無法播放，請用電腦瀏覽器開啟。",
+    "pageDone": "請將儲存的 HTML 檔案傳給對方。",
+    "lite": "產生連結（不含本機照片及影音）",
+    "liteInfo": "此連結不含本機照片、音樂和影片。",
+    "more": "其他方式",
+    "back": "返回",
+    "pagePrivacy": "HTML 檔案含私人素材，請勿公開轉傳。"
   },
   "ja": {
     "send": "贈る",
@@ -99,7 +109,17 @@
     "copyInbox": "受取 URL をコピー",
     "choose": "受け取った ZIP を解凍せずに選択してください。",
     "chooseFile": "ZIP を選択",
-    "badFile": "正しい ZIP を選択してください。"
+    "badFile": "正しい ZIP を選択してください。",
+    "page": "Web ページを保存",
+    "sendPage": "Web ページを共有",
+    "pageInfo": "HTML ファイルを一つ送るだけ。パソコンのブラウザーでツリーを回したり、写真を見たり、ギフトを開いたりできます。",
+    "openBrowser": "プレビューで再生できない場合はパソコンのブラウザーで開いてください。",
+    "pageDone": "保存した HTML ファイルを送ってください。",
+    "lite": "端末の写真・音楽・動画を除いてリンクを作成",
+    "liteInfo": "このリンクには端末の写真・音楽・動画は含まれません。",
+    "more": "その他の方法",
+    "back": "戻る",
+    "pagePrivacy": "HTML には個人のデータが含まれます。信頼できる人だけに送ってください。"
   },
   "ko": {
     "send": "선물 보내기",
@@ -150,7 +170,17 @@
     "copyInbox": "수신 주소 복사",
     "choose": "받은 ZIP 파일을 압축 해제 없이 선택하세요.",
     "chooseFile": "선물 파일 선택",
-    "badFile": "올바른 ZIP 파일을 선택하세요."
+    "badFile": "올바른 ZIP 파일을 선택하세요.",
+    "page": "인터랙티브 웹페이지 저장",
+    "sendPage": "웹페이지 공유",
+    "pageInfo": "HTML 파일 하나만 보내세요. PC 브라우저에서 트리를 돌리고 사진을 보고 선물을 열 수 있어요.",
+    "openBrowser": "미리보기에서 재생되지 않으면 PC 브라우저로 여세요.",
+    "pageDone": "저장한 HTML 파일을 보내세요.",
+    "lite": "기기 사진·음악·영상 제외하고 링크 만들기",
+    "liteInfo": "이 링크에는 기기 사진, 음악, 영상이 없습니다.",
+    "more": "다른 방법",
+    "back": "뒤로",
+    "pagePrivacy": "HTML 파일에는 개인 자료가 있습니다. 믿을 수 있는 사람에게만 보내세요."
   },
   "fr": {
     "send": "Offrir",
@@ -201,7 +231,17 @@
     "copyInbox": "Copier l’adresse",
     "choose": "Sélectionnez le ZIP reçu sans le décompresser.",
     "chooseFile": "Choisir le ZIP",
-    "badFile": "Choisissez le ZIP d’origine."
+    "badFile": "Choisissez le ZIP d’origine.",
+    "page": "Enregistrer la page",
+    "sendPage": "Partager la page",
+    "pageInfo": "Envoyez ce seul fichier HTML. Dans un navigateur sur ordinateur, vos proches pourront faire tourner le sapin, regarder les photos et ouvrir les cadeaux.",
+    "openBrowser": "Si l’aperçu ne fonctionne pas, ouvrez le fichier dans un navigateur sur ordinateur.",
+    "pageDone": "Envoyez le fichier HTML enregistré.",
+    "lite": "Créer un lien sans les photos, musiques et vidéos locales",
+    "liteInfo": "Ce lien exclut vos photos, musiques et vidéos locales.",
+    "more": "Autres options",
+    "back": "Retour",
+    "pagePrivacy": "Ce fichier HTML contient des médias privés. Ne le partagez qu’avec vos proches."
   },
   "es": {
     "send": "Enviar regalo",
@@ -252,6 +292,16 @@
     "copyInbox": "Copiar dirección",
     "choose": "Elige el ZIP recibido sin descomprimirlo.",
     "chooseFile": "Elegir ZIP",
-    "badFile": "Elige el ZIP original."
+    "badFile": "Elige el ZIP original.",
+    "page": "Guardar página interactiva",
+    "sendPage": "Compartir página",
+    "pageInfo": "Envía solo el archivo HTML. En un navegador de escritorio se puede girar el árbol, ver fotos y abrir regalos.",
+    "openBrowser": "Si la vista previa no funciona, abre el archivo en un navegador de escritorio.",
+    "pageDone": "Envía el archivo HTML guardado.",
+    "lite": "Crear enlace sin fotos, música ni vídeos locales",
+    "liteInfo": "Este enlace no incluye fotos, música ni vídeos locales.",
+    "more": "Otras opciones",
+    "back": "Volver",
+    "pagePrivacy": "El archivo HTML contiene datos privados. Compártelo solo con personas de confianza."
   }
 }

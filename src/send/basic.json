@@ -48,7 +48,17 @@
     "copyInbox": "复制收礼网址",
     "choose": "请选择收到的礼物 ZIP，无需解压。",
     "chooseFile": "选择礼物文件",
-    "badFile": "文件无法读取，请选择完整的礼物 ZIP。"
+    "badFile": "文件无法读取，请选择完整的礼物 ZIP。",
+    "page": "保存互动网页",
+    "sendPage": "发送互动网页",
+    "pageInfo": "只发这一个 HTML 文件。对方用电脑浏览器打开，就能转动圣诞树、看照片、拆礼物。",
+    "openBrowser": "聊天预览可能无法播放，请用电脑浏览器打开。",
+    "pageDone": "已保存网页，把 HTML 文件发给对方即可。",
+    "lite": "生成链接（不含本地照片和音视频）",
+    "liteInfo": "这个链接不含本地照片、音乐和视频。",
+    "more": "其他方式",
+    "back": "返回",
+    "pagePrivacy": "保存后发送 HTML 文件，内含私人素材，请勿公开转发。"
   },
   "en": {
     "send": "Send a gift",
@@ -99,6 +109,16 @@
     "copyInbox": "Copy recipient URL",
     "choose": "Choose the gift ZIP without unzipping it.",
     "chooseFile": "Choose gift ZIP",
-    "badFile": "Could not read this file. Choose the original ZIP."
+    "badFile": "Could not read this file. Choose the original ZIP.",
+    "page": "Save interactive page",
+    "sendPage": "Share interactive page",
+    "pageInfo": "Send just this HTML file. Open it in a desktop browser to spin the tree, view photos and open gifts.",
+    "openBrowser": "Chat previews may not play. Open in a desktop browser.",
+    "pageDone": "Send the saved HTML file to your friend.",
+    "lite": "Create a link without local photos, music or videos",
+    "liteInfo": "Local photos, music and videos are excluded from this link.",
+    "more": "Other options",
+    "back": "Back",
+    "pagePrivacy": "The HTML file contains private media. Only share it with people you trust."
   }
 }

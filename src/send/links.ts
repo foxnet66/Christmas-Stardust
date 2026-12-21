@@ -257,3 +257,15 @@ export async function receive(hash: string) {
     throw new GiftProblem('invalid')
   }
 }
+
+// Only offered as a separate, explicitly labelled option. Never silently
+// substitute a text-only URL for an interactive gift with personal files.
+export function withoutUploads(s: Settings): Settings {
+  return {
+    ...s,
+    music: assets.has(s.music) ? '' : s.music,
+    photos: s.photos.filter((p) => !assets.has(p.src)),
+    gifts: s.gifts.map((g) => (assets.has(g.src) ? { ...g, type: 'letter', src: '' } : g)),
+    opened: [],
+  }
+}

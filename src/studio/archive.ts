@@ -1,4 +1,4 @@
-import { tr } from '../i18n'
+import { tr, sample } from '../i18n'
 import {
   assets,
   attach,
@@ -35,7 +35,7 @@ export const configuration = (s: Settings) => new Blob([payload(encoded(s))], { 
 
 // Store media as-is. Already-compressed photos and videos need no further
 // deflation. Chunked reads keep large movies off the JavaScript heap.
-export async function archive(s: Settings, gift = false): Promise<Blob> {
+export async function archive(s: Settings, gift: boolean | 'standalone' = false): Promise<Blob> {
   const { Zip, ZipPassThrough } = await import('three/addons/libs/fflate.module.js')
   const filemap = new Map<string, { key: string; blob: Blob }>()
   const entries = new Map<string, Blob>()
@@ -60,7 +60,7 @@ export async function archive(s: Settings, gift = false): Promise<Blob> {
       c.width = c.height = 1
       filemap.set(path, { key: 'media/' + ref() + '.jpg', blob })
     } else if (asset) filemap.set(path, asset)
-    else if (gift) continue
+    else if (gift === true) continue
     else {
       const name = publicPath(path)
       const res = await fetch(path, { mode: 'same-origin', redirect: 'error' })
@@ -72,7 +72,8 @@ export async function archive(s: Settings, gift = false): Promise<Blob> {
       })
     }
   }
-  const settings = mapped(s, (path) => filemap.get(path)?.key ?? publicPath(path))
+  const source = gift === 'standalone' ? { ...s, photos: s.photos.map((p) => sample(p)) } : s
+  const settings = mapped(source, (path) => filemap.get(path)?.key ?? publicPath(path))
   if (gift)
     settings.photos.forEach((p, i) => {
       const name = assets.get(s.photos[i].src)?.name

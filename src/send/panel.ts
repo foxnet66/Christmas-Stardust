@@ -103,7 +103,7 @@ export async function show(data: Settings, dest: Destination, close: () => void)
       art = result
     })
     .catch(() => {})
-  const nav = dest.link ? (['card', 'video', 'tree'] as const) : (['card', 'video'] as const)
+  const nav = dest.link ? (['tree', 'card', 'video'] as const) : (['card', 'video'] as const)
   for (const mode of nav) {
     const b = el('button', say(mode), tabs)
     b.dataset.tab = mode
@@ -218,5 +218,5 @@ export async function show(data: Settings, dest: Destination, close: () => void)
         if (alive()) note(say('fail'))
       })
   }
-  render('card')
+  render(nav[0])
 }

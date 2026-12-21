@@ -1,6 +1,6 @@
 import { say } from '../send/copy'
 import { giftPage } from '../send/address'
-const receiving = giftPage(location)
+const receiving = import.meta.env.OFFLINE_GIFT || giftPage(location)
 import { tr, languageMenu, onLanguage } from '../i18n'
 import './style.css'
 import type { Target } from '../gestures/aim'
@@ -48,6 +48,7 @@ export class Controls {
     this.buttons.settings.hidden = receiving
     this.icon('send', 'send', say('send'))
     this.buttons.hands.id = 'hand-switch'
+    if (import.meta.env.OFFLINE_GIFT) this.buttons.hands.hidden = true
     this.morph(true)
     this.music(false)
     this.hands('off')

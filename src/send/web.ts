@@ -2,7 +2,7 @@ import { show, type Menu } from './panel'
 import { assets, paths, type Settings } from '../studio/store'
 import { say } from './copy'
 import { tr, locale } from '../i18n'
-import { makeLink, available } from './links'
+import { makeLink, available, withoutUploads } from './links'
 import { chatLimit } from './address'
 import QRCode from 'qrcode'
 function save(file: Blob, filename: string) {
@@ -29,6 +29,7 @@ function links(data: Settings) {
   let local = '',
     short = ''
   let building: Promise<File> | undefined
+  let page: Promise<File> | undefined
   const withFiles = paths(data).some((path) => assets.has(path))
   const prepareFile = async () => {
     const { archive } = await import('../studio/archive')
@@ -77,21 +78,63 @@ function links(data: Settings) {
       a.textContent = label
       main.append(a)
     }
-    const fileMode = async () => {
+    const fileMode = async (legacy = false) => {
       main.textContent = row.textContent = ''
-      const emblem = document.createElement('div')
-      emblem.className = 'parcel'
-      emblem.innerHTML =
-        '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="17" width="36" height="8" rx="2"/><path d="M9 25v16h30V25M21 17v24m6-24v24M24 16C8-9 3 18 24 16c21 2 16-25 0 0Z"/></svg>'
-      main.append(emblem)
+      note(say('making'))
+      const tree = document.createElement('div')
+      tree.className = 'tree-seal'
+      tree.innerHTML =
+        '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 5l2 8 8 2-8 2-2 8-2-8-8-2 8-2ZM50 25Q43 40 31 46l9 1Q33 58 22 63l13 1Q28 74 14 80q36 6 72 0-14-6-21-16l13-1Q67 58 60 47l9-1Q57 40 50 25Z M47 84v8h6v-8M32 51q13 0 29-12M23 68q19 1 48-15M35 82q22-3 45-13"/><path d="M22 26v10m-5-5h10m53 4v12m-6-6h12M13 55v6m-3-3h6"/></svg>'
+      main.append(tree)
+      if (!legacy) {
+        const cloud = await available()
+        if (!active()) return
+        if (cloud) {
+          about(say('upload'))
+          button(say('cloud'), () => create(true), true)
+        }
+        about(say('pageInfo'))
+        note(say('pagePrivacy'))
+        const getPage = () =>
+          (page ??= import('./standalone')
+            .then((m) => m.standalone(data))
+            .catch((error) => {
+              page = undefined
+              throw error
+            }))
+        const download = button(
+          say('page'),
+          async () => {
+            note(say('making'))
+            const file = await getPage()
+            if (!active() || !download.isConnected) return
+            save(file, file.name)
+            note(say('pageDone'))
+          },
+          !cloud,
+        )
+        if (withFiles) {
+          const lite = await makeLink(withoutUploads(data), false, signal).catch(() => '')
+          if (!active() || !download.isConnected) return
+          if (lite && lite.length <= chatLimit) button(say('lite'), () => create(false, lite))
+        }
+        button(say('more'), () => fileMode(true))
+        // Some share sheets block HTML. Never let a rejected type hide the download.
+        if (
+          navigator.share &&
+          navigator.canShare?.({ files: [new File(['x'], 'Christmas-Stardust.html', { type: 'text/html' })] })
+        ) {
+          const file = await getPage().catch(() => null)
+          if (!file || !active() || !download.isConnected || !navigator.canShare({ files: [file] })) return
+          const direct = button(say('sendPage'), () => navigator.share({ files: [file] }), !cloud)
+          download.classList.remove('primary')
+          row.insertBefore(direct, download)
+        }
+        return
+      }
       about(say('long'))
       preview(inbox, say('inbox'))
       note(say('filePrivacy'))
-      if ((await available()) && active()) {
-        about(say('upload'))
-        button(say('cloud'), () => create(true), true)
-      }
-      if (!active()) return
       const getFile = () =>
         (building ??= prepareFile().catch((error) => {
           building = undefined
@@ -110,6 +153,7 @@ function links(data: Settings) {
         !row.children.length,
       )
       copy(inbox, say('copyInbox'), false)
+      button(say('back'), () => fileMode())
       if (navigator.share && navigator.canShare) {
         // Generate the file before showing the share button to preserve native user activation.
         const f = await getFile().catch(() => null)
@@ -126,15 +170,15 @@ function links(data: Settings) {
         }
       }
     }
-    const create = async (cloud: boolean) => {
+    const create = async (cloud: boolean, lite = '') => {
       note(say('making'))
       row.querySelectorAll('button').forEach((b) => (b.disabled = true))
       try {
-        if (!cloud && withFiles) return await fileMode()
-        const url = (cloud ? short : local) || (await makeLink(data, cloud, signal))
+        if (!cloud && !lite && withFiles) return await fileMode()
+        const url = lite || (cloud ? short : local) || (await makeLink(data, cloud, signal))
         if (!active()) return
         if (cloud) short = url
-        else local = url
+        else if (!lite) local = url
         if (!cloud && url.length > chatLimit) return await fileMode()
         main.textContent = row.textContent = ''
         const qr = document.createElement('canvas')
@@ -152,7 +196,8 @@ function links(data: Settings) {
           if (!active()) return
         }
         preview(url, say('view'))
-        note(cloud ? say('expires') : say('localInfo'))
+        note(lite ? say('liteInfo') : cloud ? say('expires') : say('localInfo'))
+        if (lite) button(say('back'), () => fileMode())
         if (navigator.share) button(say('share'), () => navigator.share({ title: tr('圣诞星尘'), url }), true)
         copy(url, say('copy'), !navigator.share)
         if (qr.isConnected)

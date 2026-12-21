@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite'
+import { giftPlayer } from './scripts/player'
 export default defineConfig({
+  plugins: [giftPlayer()],
   base: './',
   define: {
     'import.meta.env.VITE_GIFTS_API': JSON.stringify(
